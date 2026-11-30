@@ -12,7 +12,7 @@
   }
 
   h1, h2 {
-    @apply font-heading font-semibold italic tracking-[-0.02em] leading-[1.15] text-[#0E1A2B];
+    @apply font-heading font-semibold tracking-[-0.02em] leading-[1.15] text-[#0E1A2B];
     text-transform: none !important;
   }
 
