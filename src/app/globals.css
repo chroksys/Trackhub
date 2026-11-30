@@ -102,8 +102,9 @@
   height: 54px;
   max-width: 150px;
   object-fit: contain;
+  border-radius: 12px;
   mix-blend-mode: multiply;
-  opacity: 0.82;
+  opacity: 0.86;
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
