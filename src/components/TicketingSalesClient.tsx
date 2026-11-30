@@ -83,26 +83,26 @@ export function TicketingSalesClient({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="inline-flex bg-[#E8EDF4] p-1 rounded-xl gap-1 flex-wrap">
-          <button onClick={() => setTab('tickets')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'tickets' ? 'bg-white text-[#0E1A2B] shadow-sm' : 'text-slate-600'}`}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div className="flex bg-[#E8EDF4] p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
+          <button onClick={() => setTab('tickets')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${tab === 'tickets' ? 'bg-white text-[#0E1A2B] shadow-sm' : 'text-slate-600'}`}>
             QR Tickets ({tickets.length})
           </button>
-          <button onClick={() => setTab('orders')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'orders' ? 'bg-white text-[#0E1A2B] shadow-sm' : 'text-slate-600'}`}>
+          <button onClick={() => setTab('orders')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${tab === 'orders' ? 'bg-white text-[#0E1A2B] shadow-sm' : 'text-slate-600'}`}>
             Orders ({orders.length})
           </button>
           {isAdmin && (
             <>
-              <button onClick={() => setTab('payments')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'payments' ? 'bg-white text-[#0E1A2B] shadow-sm' : 'text-slate-600'}`}>
+              <button onClick={() => setTab('payments')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${tab === 'payments' ? 'bg-white text-[#0E1A2B] shadow-sm' : 'text-slate-600'}`}>
                 Payments &amp; Refunds ({payments.length})
               </button>
-              <button onClick={() => setTab('webhooks')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold ${tab === 'webhooks' ? 'bg-white text-[#0E1A2B] shadow-sm' : 'text-slate-600'}`}>
+              <button onClick={() => setTab('webhooks')} className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${tab === 'webhooks' ? 'bg-white text-[#0E1A2B] shadow-sm' : 'text-slate-600'}`}>
                 Webhook Log ({webhooks.length})
               </button>
             </>
           )}
         </div>
-        <Link href="/" className="th-btn-outline py-2 px-3 text-xs">Browse Events</Link>
+        <Link href="/" className="th-btn-outline py-2 px-4 text-xs whitespace-nowrap self-start sm:self-auto shrink-0">Browse Events</Link>
       </div>
 
       {tab === 'tickets' && (

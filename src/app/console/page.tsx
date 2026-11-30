@@ -38,9 +38,14 @@ export default async function ConsoleDashboardPage() {
               <h2 className="text-2xl sm:text-3xl uppercase text-white mb-0.5">Athletics Operations Overview</h2>
               <p className="text-xs text-slate-200/80">Real-time database telemetry across Ugandan events, ticket sales, and gate admissions.</p>
             </div>
-            <div className="flex gap-2">
-              <Link href="/console/events" className="th-btn-primary py-2 text-xs">Manage Competitions</Link>
-              <Link href="/console/reports" className="bg-white text-[#0E1A2B] font-semibold text-xs px-3.5 py-2 rounded-xl hover:bg-slate-50">Export Reports</Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/console/events" className="th-btn-primary py-2.5 px-4 text-xs whitespace-nowrap">Manage Competitions</Link>
+              <Link
+                href="/console/reports"
+                className="inline-flex items-center justify-center text-center bg-white text-[#0E1A2B] font-semibold text-xs px-5 py-2.5 rounded-full hover:bg-slate-50 transition-colors whitespace-nowrap"
+              >
+                Export Reports
+              </Link>
             </div>
           </div>
 
@@ -148,10 +153,10 @@ export default async function ConsoleDashboardPage() {
         </section>
 
         <div className="grid lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 th-card p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-2xl uppercase">Recent Ticket Orders</h3>
-              <Link href="/console/tickets" className="th-btn-outline py-1.5 px-3 text-xs">View Sales</Link>
+          <div className="lg:col-span-7 th-card p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h3 className="text-xl sm:text-2xl">Recent Ticket Orders</h3>
+              <Link href="/console/tickets" className="th-btn-outline py-1.5 px-4 text-xs whitespace-nowrap shrink-0">View Sales</Link>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">

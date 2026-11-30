@@ -127,6 +127,14 @@ export function ConsoleShell({ user, title, subtitle, children }: ConsoleShellPr
 
         <div className="pt-3 border-t border-[#E2E8F0] space-y-1">
           <Link
+            href="/"
+            onClick={() => setSidebarOpen(false)}
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-[#0E1A2B] transition-colors"
+          >
+            <ExternalLink className="w-4 h-4 shrink-0" />
+            <span>Public Catalog</span>
+          </Link>
+          <Link
             href="/console/profile"
             onClick={() => setSidebarOpen(false)}
             className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
@@ -159,10 +167,11 @@ export function ConsoleShell({ user, title, subtitle, children }: ConsoleShellPr
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Link href="/" className="hidden sm:inline-flex items-center gap-1.5 th-btn-outline py-1.5 px-3 text-xs">
-              <ExternalLink className="w-3.5 h-3.5" />
-              Public Catalog
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <Link href="/" className="inline-flex items-center justify-center gap-1.5 th-btn-outline py-1.5 px-3 text-xs whitespace-nowrap">
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden xs:inline sm:inline">Public Catalog</span>
+              <span className="sm:hidden">Catalog</span>
             </Link>
             <Link href="/console/profile" className="flex items-center gap-2.5 pl-3 border-l border-slate-200 hover:opacity-85">
               <div className="w-9 h-9 rounded-full bg-[#0E1A2B] text-white text-xs font-bold flex items-center justify-center">
