@@ -176,8 +176,36 @@ export function ConsoleShell({ user, title, subtitle, children }: ConsoleShellPr
           </div>
         </header>
 
-        <main className="p-4 sm:p-8 max-w-[1440px] w-full mx-auto flex-1">{children}</main>
+        <main className="p-4 sm:p-8 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto flex-1">{children}</main>
       </div>
+
+      {/* Mobile Bottom Navigation Bar (App-like thumb navigation on phones) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-1.5 flex items-center justify-around">
+        {navItems.slice(0, 4).map((item) => {
+          const Icon = item.icon;
+          const active = item.match(pathname);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 rounded-xl min-w-[64px] text-[10px] font-semibold transition-colors ${
+                active ? 'text-[#F2542D]' : 'text-slate-500'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="truncate max-w-[72px]">{item.label.split(' ')[0]}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 rounded-xl min-w-[60px] text-[10px] font-semibold text-slate-500"
+        >
+          <Menu className="w-5 h-5" />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   );
 }

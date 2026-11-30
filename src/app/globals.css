@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 @layer base {
+  html, body {
+    @apply overflow-x-hidden;
+  }
+
   body {
     @apply bg-[#F7F8FA] text-[#0F172A] font-sans antialiased;
     background-image:
@@ -52,7 +56,7 @@
 }
 
 .th-input {
-  @apply w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-sm text-[#0F172A] transition-all focus:outline-none focus:border-[#1D6FE8]/70 focus:ring-4 focus:ring-[#1D6FE8]/10;
+  @apply w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#0F172A] transition-all focus:outline-none focus:border-[#1D6FE8]/70 focus:ring-4 focus:ring-[#1D6FE8]/10;
 }
 
 .th-label {
@@ -93,8 +97,14 @@
   display: flex;
   align-items: center;
   width: max-content;
-  gap: 3.75rem;
-  animation: thMarqueeLTR 30s linear infinite;
+  gap: 2.25rem;
+  animation: thMarqueeLTR 28s linear infinite;
+}
+
+@media (min-width: 640px) {
+  .th-marquee-track {
+    gap: 3.75rem;
+  }
 }
 
 .th-marquee-shell:hover .th-marquee-track {
@@ -102,13 +112,20 @@
 }
 
 .th-partner-logo {
-  height: 54px;
-  max-width: 150px;
+  height: 42px;
+  max-width: 120px;
   object-fit: contain;
   border-radius: 12px;
   mix-blend-mode: multiply;
   opacity: 0.86;
   transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+@media (min-width: 640px) {
+  .th-partner-logo {
+    height: 54px;
+    max-width: 150px;
+  }
 }
 
 .th-partner-logo:hover {

@@ -67,8 +67,8 @@ export function StippleFooter() {
   }, []);
 
   return (
-    <div className="px-3 sm:px-4 pb-4 mt-16">
-      <footer className="relative bg-[#111318] text-slate-400 rounded-3xl pt-14 overflow-hidden min-h-[500px] flex flex-col justify-between">
+    <div className="px-2 sm:px-4 pb-3 sm:pb-4 mt-12 sm:mt-16">
+      <footer className="relative bg-[#111318] text-slate-400 rounded-2xl sm:rounded-3xl pt-10 sm:pt-14 overflow-hidden min-h-[380px] sm:min-h-[500px] flex flex-col justify-between">
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-[1]" />
         <div className="relative z-[2] max-w-7xl mx-auto w-full px-6 sm:px-10">
           <div className="grid grid-cols-2 md:grid-cols-6 gap-8">
