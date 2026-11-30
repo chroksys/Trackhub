@@ -66,8 +66,9 @@ export function PublicNav({ user }: PublicNavProps) {
             </>
           ) : (
             <>
-              <Link href="/login" className="th-btn-outline py-2">Sign In</Link>
-              <Link href="/register" className="th-btn-primary py-2">Register</Link>
+              <Link href="/login" className="th-btn-outline py-2 px-4 text-xs sm:text-sm">Sign In</Link>
+              <Link href="/register?role=ATHLETE" className="hidden sm:inline-flex th-btn-navy py-2 px-4 text-xs sm:text-sm">Athlete Sign Up</Link>
+              <Link href="/register?role=FAN" className="th-btn-primary py-2 px-4 text-xs sm:text-sm">Fan Sign Up</Link>
             </>
           )}
         </div>
