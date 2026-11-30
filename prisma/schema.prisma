@@ -1,0 +1,255 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Multi-Organizer / Federation Tenancy (Eventbrite / Roster Athletics model)
+model Organization {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  city        String   @default("Kampala")
+  contactEmail String?
+  createdAt   DateTime @default(now())
+
+  users       User[]
+  events      Event[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  fullName     String
+  email        String   @unique
+  phoneNumber  String   @default("")
+  passwordHash String
+  role         String   @default("FAN") // ADMIN | ORGANIZER | ATHLETE | FAN | REFEREE | GATE_STAFF
+  isActive     Boolean  @default(true)
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  athleteProfile  Athlete?
+  createdEvents   Event[]         @relation("EventCreator")
+  assignedRaces   Race[]          @relation("RaceReferee")
+  orders          Order[]
+  checkedTickets  Ticket[]        @relation("GateChecker")
+  recordedResults RaceResult[]    @relation("ResultRecorder")
+  announcements   Announcement[]  @relation("AnnouncementSender")
+}
+
+model Club {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  city      String    @default("Kampala")
+  createdAt DateTime  @default(now())
+  athletes  Athlete[]
+}
+
+model Athlete {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  user        User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  dateOfBirth DateTime?
+  gender      String    @default("MALE") // MALE | FEMALE | OTHER
+  clubId      String?
+  club        Club?     @relation(fields: [clubId], references: [id], onDelete: SetNull)
+
+  registrations Registration[]
+}
+
+model Venue {
+  id       String  @id @default(cuid())
+  name     String  @unique
+  location String  @default("Kampala, Uganda")
+  capacity Int
+  events   Event[]
+}
+
+model Event {
+  id             String   @id @default(cuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  eventName      String
+  description    String
+  startDateTime  DateTime
+  status         String   @default("DRAFT") // DRAFT | PUBLISHED | COMPLETED | CANCELLED
+  ticketLimit    Int
+  venueId        String
+  venue          Venue    @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  createdById    String
+  createdBy      User     @relation("EventCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  bannerImage    String   @default("/images/pexels-ansey-30144519.webp")
+  regularPrice   Float    @default(25000)
+  vipPrice       Float    @default(75000)
+  groupPrice     Float    @default(100000)
+  createdAt      DateTime @default(now())
+
+  races         Race[]
+  orders        Order[]
+  announcements Announcement[]
+}
+
+model Race {
+  id                String  @id @default(cuid())
+  eventId           String
+  event             Event   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  raceName          String
+  discipline        String  @default("TRACK") // TRACK | FIELD | ROAD
+  category          String  @default("MEN")   // MEN | WOMEN | MIXED | YOUTH | MASTERS
+  distance          String  @default("100m")
+  entryFee          Float   @default(30000)
+  startTime         String  @default("14:00")
+  maxEntries        Int     @default(32)
+  assignedRefereeId String?
+  assignedReferee   User?   @relation("RaceReferee", fields: [assignedRefereeId], references: [id], onDelete: SetNull)
+
+  registrations Registration[]
+}
+
+model Registration {
+  id             String    @id @default(cuid())
+  athleteId      String
+  athlete        Athlete   @relation(fields: [athleteId], references: [id], onDelete: Restrict)
+  raceId         String
+  race           Race      @relation(fields: [raceId], references: [id], onDelete: Restrict)
+  bibNumber      String
+  heatNumber     Int       @default(1)
+  laneNumber     Int?
+  kitCollected   Boolean   @default(false)
+  kitCollectedAt DateTime?
+  status         String    @default("PENDING") // PENDING | CONFIRMED | WITHDRAWN | CANCELLED
+  registeredAt   DateTime  @default(now())
+
+  payments Payment[]
+  result   RaceResult?
+
+  @@unique([athleteId, raceId])
+}
+
+model PromoCode {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  description   String   @default("")
+  discountType  String   @default("PERCENT") // PERCENT | FIXED
+  discountValue Float
+  validFrom     DateTime @default(now())
+  validUntil    DateTime
+  isActive      Boolean  @default(true)
+  maxUses       Int      @default(200)
+  timesUsed     Int      @default(0)
+  createdAt     DateTime @default(now())
+}
+
+model Order {
+  id          String   @id @default(cuid())
+  orderCode   String   @unique
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  guestEmail  String   @default("")
+  guestPhone  String   @default("")
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  promoCode   String   @default("")
+  subtotal    Float
+  discount    Float    @default(0)
+  totalAmount Float
+  status      String   @default("PENDING") // PENDING | COMPLETED | CANCELLED | REFUNDED
+  createdAt   DateTime @default(now())
+
+  tickets  Ticket[]
+  payments Payment[]
+}
+
+model Ticket {
+  id            String    @id @default(cuid())
+  ticketCode    String    @unique
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  ticketType    String    @default("REGULAR") // REGULAR | VIP | GROUP
+  price         Float
+  holderName    String
+  qrToken       String    @unique
+  qrSignature   String    // HMAC-SHA256 cryptographic signature for offline gate verification
+  status        String    @default("VALID") // VALID | USED | CANCELLED | REFUNDED
+  checkedInAt   DateTime?
+  checkedInById String?
+  checkedInBy   User?     @relation("GateChecker", fields: [checkedInById], references: [id], onDelete: SetNull)
+}
+
+model Payment {
+  id                String    @id @default(cuid())
+  idempotencyKey    String    @unique
+  orderId           String?
+  order             Order?    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  registrationId    String?
+  registration      Registration? @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  amount            Float
+  method            String    @default("MTN_MOMO") // MTN_MOMO | AIRTEL_MONEY | BANK_CARD
+  provider          String    @default("FLUTTERWAVE") // FLUTTERWAVE | PESAPAL
+  providerReference String    @unique
+  status            String    @default("PENDING") // PENDING | COMPLETED | FAILED | REFUNDED
+  paidAt            DateTime?
+  createdAt         DateTime  @default(now())
+}
+
+model RaceResult {
+  id             String   @id @default(cuid())
+  registrationId String   @unique
+  registration   Registration @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  position       Int
+  performance    String
+  numericScore   Float    @default(0)
+  splitsJson     String   @default("{}") // JSON split times for FinishLynx / Chip Timing imports
+  isPersonalBest Boolean  @default(false)
+  isRecord       Boolean  @default(false)
+  recordedById   String
+  recordedBy     User     @relation("ResultRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  recordedAt     DateTime @default(now())
+}
+
+model Announcement {
+  id              String   @id @default(cuid())
+  eventId         String?
+  event           Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  title           String
+  message         String
+  audience        String   @default("ALL") // ALL | ATHLETES | TICKET_HOLDERS | OFFICIALS
+  recipientsCount Int      @default(0)
+  sentById        String
+  sentBy          User     @relation("AnnouncementSender", fields: [sentById], references: [id], onDelete: Restrict)
+  sentAt          DateTime @default(now())
+}
+
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  provider    String   // FLUTTERWAVE | PESAPAL
+  eventType   String
+  reference   String
+  payloadJson String
+  processed   Boolean  @default(false)
+  receivedAt  DateTime @default(now())
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String
+  action     String
+  entityType String
+  entityId   String   @default("")
+  details    String   @default("")
+  createdAt  DateTime @default(now())
+}

@@ -1,0 +1,98 @@
+import { redirect } from 'next/navigation';
+import { prisma } from '@/lib/prisma';
+import { getInitials, getSessionUser } from '@/lib/auth';
+import { buildSignedQrPayload, generateQrDataUrl } from '@/lib/qr';
+import { ConsoleShell } from '@/components/ConsoleShell';
+import { TicketingSalesClient } from '@/components/TicketingSalesClient';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ConsoleTicketsPage() {
+  const user = await getSessionUser();
+  if (!user) redirect('/login');
+
+  const isAdmin = user.role === 'ADMIN' || user.role === 'ORGANIZER';
+
+  const [ticketsRaw, ordersRaw, paymentsRaw, webhooksRaw] = await Promise.all([
+    prisma.ticket.findMany({
+      where: isAdmin ? {} : { order: { userId: user.id } },
+      include: { order: { include: { event: true } } },
+      orderBy: { id: 'desc' },
+      take: 30,
+    }),
+    prisma.order.findMany({
+      where: isAdmin ? {} : { userId: user.id },
+      include: { user: true, event: true },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    }),
+    isAdmin
+      ? prisma.payment.findMany({
+          include: { order: true, registration: true },
+          orderBy: { createdAt: 'desc' },
+          take: 40,
+        })
+      : Promise.resolve([]),
+    isAdmin ? prisma.webhookEvent.findMany({ orderBy: { receivedAt: 'desc' }, take: 25 }) : Promise.resolve([]),
+  ]);
+
+  const tickets = await Promise.all(
+    ticketsRaw.map(async (t) => {
+      const signedPayload = buildSignedQrPayload(t.qrToken, t.qrSignature);
+      return {
+        id: t.id,
+        ticketCode: t.ticketCode,
+        holderName: t.holderName,
+        ticketType: t.ticketType,
+        price: t.price,
+        status: t.status,
+        eventName: t.order.event.eventName,
+        signedPayload,
+        qrDataUrl: await generateQrDataUrl(signedPayload),
+      };
+    })
+  );
+
+  return (
+    <ConsoleShell
+      user={{ fullName: user.fullName, email: user.email, role: user.role, initials: getInitials(user.fullName) }}
+      title="Ticketing & Sales"
+      subtitle="HMAC-signed QR passes, orders, Uganda mobile money payments, refunds & webhooks"
+    >
+      <TicketingSalesClient
+        isAdmin={isAdmin}
+        tickets={tickets}
+        orders={ordersRaw.map((o) => ({
+          id: o.id,
+          orderCode: o.orderCode,
+          buyerName: o.user?.fullName || o.guestEmail || 'Guest Fan',
+          eventName: o.event.eventName,
+          promoCode: o.promoCode,
+          subtotal: o.subtotal,
+          discount: o.discount,
+          totalAmount: o.totalAmount,
+          status: o.status,
+          createdAt: o.createdAt.toISOString(),
+        }))}
+        payments={paymentsRaw.map((p) => ({
+          id: p.id,
+          providerReference: p.providerReference,
+          source: p.order ? p.order.orderCode : `BIB #${p.registration?.bibNumber || ''}`,
+          method: p.method,
+          provider: p.provider,
+          amount: p.amount,
+          status: p.status,
+          paidAt: p.paidAt ? p.paidAt.toISOString() : '-',
+        }))}
+        webhooks={webhooksRaw.map((w) => ({
+          id: w.id,
+          provider: w.provider,
+          eventType: w.eventType,
+          reference: w.reference,
+          processed: w.processed,
+          receivedAt: w.receivedAt.toISOString().slice(0, 19).replace('T', ' '),
+        }))}
+      />
+    </ConsoleShell>
+  );
+}

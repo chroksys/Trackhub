@@ -1,0 +1,13 @@
+{
+  "name": "TrackHub — Uganda Athletics Management",
+  "short_name": "TrackHub",
+  "description": "Enterprise athletics event management, HMAC QR ticketing, offline gate scanning, and live analytics.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F3F5F8",
+  "theme_color": "#0E1A2B",
+  "icons": [
+    { "src": "/images/pexels-ansey-30144519.webp", "sizes": "512x512", "type": "image/webp" }
+  ]
+}
