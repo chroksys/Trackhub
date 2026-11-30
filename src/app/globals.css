@@ -12,18 +12,21 @@
   }
 
   h1, h2 {
-    @apply font-heading font-bold tracking-[0.02em] leading-[1.15] text-[#0E1A2B];
+    @apply font-heading font-semibold italic tracking-[-0.02em] leading-[1.15] text-[#0E1A2B];
+    text-transform: none !important;
   }
 
   h3, h4, h5, h6 {
-    @apply font-heading font-semibold tracking-[0.025em] leading-[1.2] text-[#0E1A2B];
+    @apply font-heading font-semibold tracking-[-0.015em] leading-[1.25] text-[#0E1A2B];
+    text-transform: none !important;
   }
 }
 
-/* Keep condensed display headings crisp and legible */
-.font-heading.font-extrabold {
-  font-weight: 700;
-  letter-spacing: 0.02em;
+/* Keep display headings refined (never overly heavy) */
+.font-heading.font-extrabold,
+.font-heading.font-bold {
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 /* Soft Modern Elevated Surfaces */
@@ -35,17 +38,17 @@
 }
 
 .th-btn-primary {
-  @apply inline-flex items-center justify-center gap-2 bg-[#F2542D] hover:bg-[#DF4722] text-white font-semibold text-sm px-5 py-2.5 rounded-xl transition-all duration-150 disabled:opacity-50;
-  box-shadow: 0 6px 18px -6px rgba(242, 84, 45, 0.45);
+  @apply inline-flex items-center justify-center gap-2 bg-[#F2542D] hover:bg-[#DF4722] text-white font-medium text-sm px-6 py-2.5 rounded-full transition-all duration-150 disabled:opacity-50;
+  box-shadow: 0 6px 18px -6px rgba(242, 84, 45, 0.42);
 }
 
 .th-btn-navy {
-  @apply inline-flex items-center justify-center gap-2 bg-[#0E1A2B] hover:bg-[#1A2B45] text-white font-semibold text-sm px-5 py-2.5 rounded-xl transition-all duration-150 disabled:opacity-50;
-  box-shadow: 0 6px 18px -8px rgba(14, 26, 43, 0.35);
+  @apply inline-flex items-center justify-center gap-2 bg-[#0E1A2B] hover:bg-[#1A2B45] text-white font-medium text-sm px-6 py-2.5 rounded-full transition-all duration-150 disabled:opacity-50;
+  box-shadow: 0 6px 18px -8px rgba(14, 26, 43, 0.32);
 }
 
 .th-btn-outline {
-  @apply inline-flex items-center justify-center gap-2 bg-white/90 hover:bg-white border border-slate-200/90 hover:border-slate-300 text-[#0E1A2B] font-semibold text-sm px-4 py-2 rounded-xl transition-all duration-150 shadow-[0_1px_2px_rgba(14,26,43,0.03)];
+  @apply inline-flex items-center justify-center gap-2 bg-white/95 hover:bg-white border border-slate-300/90 hover:border-slate-400 text-[#0E1A2B] font-medium text-sm px-5 py-2 rounded-full transition-all duration-150;
 }
 
 .th-input {

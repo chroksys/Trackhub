@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Barlow_Condensed, Inter } from 'next/font/google';
+import { Poppins, Inter } from 'next/font/google';
 import './globals.css';
 import { PwaRegister } from '@/components/PwaRegister';
 
-const barlowCondensed = Barlow_Condensed({
+const poppins = Poppins({
   subsets: ['latin'],
   weight: ['500', '600', '700'],
-  variable: '--font-barlow-condensed',
+  style: ['normal', 'italic'],
+  variable: '--font-heading',
 });
 
 const inter = Inter({
@@ -27,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${barlowCondensed.variable} ${inter.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${poppins.variable} ${inter.variable}`} suppressHydrationWarning>
       <body className="min-h-screen flex flex-col" suppressHydrationWarning>
         <PwaRegister />
         {children}

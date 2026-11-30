@@ -19,7 +19,7 @@ const config: Config = {
         },
       },
       fontFamily: {
-        heading: ['var(--font-barlow-condensed)', 'sans-serif'],
+        heading: ['var(--font-heading)', 'sans-serif'],
         sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],
       },
     },
