@@ -26,9 +26,10 @@ model User {
   fullName     String
   email        String   @unique
   phoneNumber  String   @default("")
-  passwordHash String
-  role         String   @default("FAN") // ADMIN | ORGANIZER | ATHLETE | FAN | REFEREE | GATE_STAFF
-  isActive     Boolean  @default(true)
+  passwordHash   String
+  role           String   @default("FAN") // ADMIN | ORGANIZER | ATHLETE | FAN | REFEREE | GATE_STAFF
+  isActive       Boolean  @default(true)
+  sessionVersion Int      @default(1)
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   createdAt    DateTime @default(now())
@@ -92,6 +93,9 @@ model Event {
   races         Race[]
   orders        Order[]
   announcements Announcement[]
+
+  @@index([status, startDateTime])
+  @@index([organizationId])
 }
 
 model Race {
@@ -129,6 +133,8 @@ model Registration {
   result   RaceResult?
 
   @@unique([athleteId, raceId])
+  @@unique([raceId, bibNumber])
+  @@index([raceId])
 }
 
 model PromoCode {
@@ -152,6 +158,9 @@ model Order {
   user        User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
   guestEmail  String   @default("")
   guestPhone  String   @default("")
+  holderName  String   @default("")
+  ticketType  String   @default("REGULAR")
+  quantity    Int      @default(1)
   eventId     String
   event       Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
   promoCode   String   @default("")
@@ -163,6 +172,9 @@ model Order {
 
   tickets  Ticket[]
   payments Payment[]
+
+  @@index([eventId])
+  @@index([userId])
 }
 
 model Ticket {
@@ -179,6 +191,9 @@ model Ticket {
   checkedInAt   DateTime?
   checkedInById String?
   checkedInBy   User?     @relation("GateChecker", fields: [checkedInById], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([status])
 }
 
 model Payment {
@@ -195,6 +210,9 @@ model Payment {
   status            String    @default("PENDING") // PENDING | COMPLETED | FAILED | REFUNDED
   paidAt            DateTime?
   createdAt         DateTime  @default(now())
+
+  @@index([status])
+  @@index([orderId])
 }
 
 model RaceResult {

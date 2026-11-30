@@ -16,7 +16,13 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   if (!ticket) return NextResponse.json({ error: 'Ticket not found.' }, { status: 404 });
 
   const isGuestOwner = Boolean(qrTokenParam && qrTokenParam === ticket.qrToken);
-  const isAccountOwner = Boolean(user && (ticket.order.userId === user.id || ['ADMIN', 'ORGANIZER'].includes(user.role)));
+  const isAccountOwner = Boolean(
+    user &&
+      (ticket.order.userId === user.id ||
+        user.role === 'ADMIN' ||
+        (user.role === 'ORGANIZER' &&
+          (!user.organizationId || ticket.order.event.organizationId === user.organizationId)))
+  );
 
   if (!isGuestOwner && !isAccountOwner) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

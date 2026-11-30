@@ -26,6 +26,15 @@ interface CheckoutProps {
   user: { fullName: string } | null;
 }
 
+const IS_SANDBOX = process.env.NEXT_PUBLIC_PAYMENTS_SANDBOX === 'true';
+
+function generateIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `ord-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
   const router = useRouter();
   const [ticketType, setTicketType] = useState<'REGULAR' | 'VIP' | 'GROUP'>('REGULAR');
@@ -39,8 +48,10 @@ export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
   const [paymentMethod, setPaymentMethod] = useState<'MTN_MOMO' | 'AIRTEL_MONEY' | 'BANK_CARD'>('MTN_MOMO');
   const [paymentProvider, setPaymentProvider] = useState<'FLUTTERWAVE' | 'PESAPAL'>('FLUTTERWAVE');
   const [simulateStatus, setSimulateStatus] = useState<'COMPLETED' | 'PENDING' | 'FAILED'>('COMPLETED');
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pendingRef, setPendingRef] = useState('');
   const [issuedTickets, setIssuedTickets] = useState<IssuedTicket[]>([]);
 
   const unitPrice = ticketType === 'VIP' ? event.vipPrice : ticketType === 'GROUP' ? event.groupPrice : event.regularPrice;
@@ -62,6 +73,7 @@ export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
     if (res.ok && data.valid) {
       setDiscount(data.discount);
       setPromoMsg({ ok: true, text: data.message });
+      setIdempotencyKey(generateIdempotencyKey());
     } else {
       setDiscount(0);
       setPromoMsg({ ok: false, text: data.message || 'Invalid promo code.' });
@@ -70,8 +82,10 @@ export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError('');
+    setPendingRef('');
     try {
       const res = await fetch('/api/tickets/checkout', {
         method: 'POST',
@@ -86,20 +100,25 @@ export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
           promoCode,
           paymentMethod,
           paymentProvider,
-          simulateStatus,
-          idempotencyKey: crypto.randomUUID(),
+          ...(IS_SANDBOX ? { simulateStatus } : {}),
+          idempotencyKey,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Checkout failed.');
+      } else if (data.payment?.status === 'PENDING') {
+        setPendingRef(data.payment.providerReference || data.order?.orderCode || '');
+        setIdempotencyKey(generateIdempotencyKey());
       } else if (user) {
+        setIdempotencyKey(generateIdempotencyKey());
         router.push('/console/tickets');
         router.refresh();
       } else if (data.tickets && data.tickets.length > 0) {
         setIssuedTickets(data.tickets);
+        setIdempotencyKey(generateIdempotencyKey());
       } else {
-        setError('Payment is pending or failed. No tickets were issued yet.');
+        setError('Payment did not complete. No tickets were issued.');
       }
     } catch {
       setError('Network error during checkout.');
@@ -113,6 +132,22 @@ export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
       <div className="th-card p-6 text-center">
         <span className="th-badge th-badge-neutral mb-2">Sales Closed</span>
         <p className="text-sm text-slate-500">Ticket sales are currently closed for this event.</p>
+      </div>
+    );
+  }
+
+  if (pendingRef) {
+    return (
+      <div className="th-card p-6 space-y-4">
+        <span className="th-badge th-badge-warning">Awaiting Mobile Money / Gateway Confirmation</span>
+        <h3 className="text-2xl uppercase">Payment Pending</h3>
+        <p className="text-xs text-slate-600 leading-relaxed">
+          Your order has been created with reference <span className="font-mono font-bold text-[#0E1A2B]">{pendingRef}</span>.
+          Complete the Mobile Money / Card prompt on your phone — your signed QR pass will be issued automatically once the gateway confirms settlement.
+        </p>
+        <button type="button" onClick={() => setPendingRef('')} className="th-btn-outline w-full py-2 text-xs">
+          Start Another Order
+        </button>
       </div>
     );
   }
@@ -156,7 +191,11 @@ export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
             <button
               type="button"
               key={tier}
-              onClick={() => { setTicketType(tier); setDiscount(0); }}
+              onClick={() => {
+                setTicketType(tier);
+                setDiscount(0);
+                setIdempotencyKey(generateIdempotencyKey());
+              }}
               className={`p-2.5 rounded-xl border-2 text-left transition-colors ${
                 ticketType === tier ? 'border-[#F2542D] bg-[#FFF1ED]' : 'border-slate-200 bg-white'
               }`}
@@ -171,7 +210,18 @@ export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="th-label">Quantity</label>
-          <input type="number" min={1} max={Math.min(20, event.remaining)} value={quantity} onChange={(e) => setQuantity(Number(e.target.value) || 1)} className="th-input" required />
+          <input
+            type="number"
+            min={1}
+            max={Math.min(20, event.remaining)}
+            value={quantity}
+            onChange={(e) => {
+              setQuantity(Number(e.target.value) || 1);
+              setIdempotencyKey(generateIdempotencyKey());
+            }}
+            className="th-input"
+            required
+          />
         </div>
         <div>
           <label className="th-label">Holder Name</label>
@@ -219,16 +269,18 @@ export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className={`grid gap-2 ${IS_SANDBOX ? 'grid-cols-2' : 'grid-cols-1'}`}>
         <select value={paymentProvider} onChange={(e) => setPaymentProvider(e.target.value as 'FLUTTERWAVE' | 'PESAPAL')} className="th-input text-xs py-2">
           <option value="FLUTTERWAVE">Flutterwave UG</option>
           <option value="PESAPAL">Pesapal UG</option>
         </select>
-        <select value={simulateStatus} onChange={(e) => setSimulateStatus(e.target.value as 'COMPLETED' | 'PENDING' | 'FAILED')} className="th-input text-xs py-2">
-          <option value="COMPLETED">Sandbox: Paid</option>
-          <option value="PENDING">Sandbox: Pending Webhook</option>
-          <option value="FAILED">Sandbox: Failed</option>
-        </select>
+        {IS_SANDBOX && (
+          <select value={simulateStatus} onChange={(e) => setSimulateStatus(e.target.value as 'COMPLETED' | 'PENDING' | 'FAILED')} className="th-input text-xs py-2">
+            <option value="COMPLETED">Sandbox: Paid</option>
+            <option value="PENDING">Sandbox: Pending Webhook</option>
+            <option value="FAILED">Sandbox: Failed</option>
+          </select>
+        )}
       </div>
 
       <div className="border-t border-slate-200 pt-3 space-y-1 text-sm">

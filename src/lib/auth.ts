@@ -4,9 +4,22 @@ import { cookies } from 'next/headers';
 import { prisma } from './prisma';
 
 const COOKIE_NAME = 'trackhub_session';
-const secretKey = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'trackhub-enterprise-jwt-secret-change-in-production-2026'
-);
+const DEV_FALLBACK_SECRET = 'trackhub-dev-only-jwt-secret-not-for-production-2026';
+
+function getJwtSecretKey(): Uint8Array {
+  const configured = process.env.JWT_SECRET?.trim();
+  const isWeakOrDefault =
+    !configured ||
+    configured.length < 24 ||
+    configured.includes('change-in-production') ||
+    configured.includes('change-this');
+
+  if (process.env.NODE_ENV === 'production' && isWeakOrDefault) {
+    throw new Error('FATAL: JWT_SECRET must be set to a strong (>=24 char) secret in production.');
+  }
+
+  return new TextEncoder().encode(configured || DEV_FALLBACK_SECRET);
+}
 
 export type UserRole = 'ADMIN' | 'ORGANIZER' | 'ATHLETE' | 'FAN' | 'REFEREE' | 'GATE_STAFF';
 
@@ -15,6 +28,7 @@ export interface SessionPayload {
   email: string;
   fullName: string;
   role: UserRole;
+  sessionVersion: number;
 }
 
 export async function hashPassword(plain: string): Promise<string> {
@@ -30,7 +44,7 @@ export async function createSessionCookie(payload: SessionPayload): Promise<void
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('7d')
-    .sign(secretKey);
+    .sign(getJwtSecretKey());
 
   const cookieStore = await cookies();
   cookieStore.set(COOKIE_NAME, token, {
@@ -53,15 +67,17 @@ export async function getSessionUser() {
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, secretKey);
+    const { payload } = await jwtVerify(token, getJwtSecretKey());
     const userId = payload.userId as string | undefined;
-    if (!userId) return null;
+    const tokenSessionVersion = payload.sessionVersion as number | undefined;
+    if (!userId || typeof tokenSessionVersion !== 'number') return null;
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
       include: { organization: true, athleteProfile: { include: { club: true } } },
     });
     if (!user || !user.isActive) return null;
+    if (user.sessionVersion !== tokenSessionVersion) return null;
     return user;
   } catch {
     return null;

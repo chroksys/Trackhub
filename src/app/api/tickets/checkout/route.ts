@@ -3,20 +3,34 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { buildSignedQrPayload, generateQrDataUrl, signQrToken } from '@/lib/qr';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`checkout:${ip}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many checkout attempts. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   const user = await getSessionUser();
 
   try {
     const body = await req.json();
-    const eventId = String(body.eventId || '');
+    const eventId = String(body.eventId || '').trim();
+    if (!eventId) {
+      return NextResponse.json({ error: 'Event ID is required.' }, { status: 400 });
+    }
+
     const ticketType = ['REGULAR', 'VIP', 'GROUP'].includes(body.ticketType) ? body.ticketType : 'REGULAR';
-    const quantity = Math.min(20, Math.max(1, Number(body.quantity || 1)));
+    const quantity = Math.min(20, Math.max(1, Math.floor(Number(body.quantity || 1))));
     const holderName = String(body.holderName || user?.fullName || '').trim();
     const guestEmail = String(body.guestEmail || user?.email || '').trim().toLowerCase();
     const guestPhone = String(body.guestPhone || user?.phoneNumber || '').trim();
 
-    if (!holderName) {
+    if (!holderName || holderName.length < 2) {
       return NextResponse.json({ error: 'Ticket holder name is required.' }, { status: 400 });
     }
     if (!user && (!guestEmail || !guestPhone)) {
@@ -28,20 +42,43 @@ export async function POST(req: Request) {
       ? body.paymentMethod
       : 'MTN_MOMO';
     const paymentProvider = body.paymentProvider === 'PESAPAL' ? 'PESAPAL' : 'FLUTTERWAVE';
-    const idempotencyKey = String(body.idempotencyKey || crypto.randomUUID());
-    const simulateStatus = ['COMPLETED', 'PENDING', 'FAILED'].includes(body.simulateStatus)
+    const idempotencyKey = String(body.idempotencyKey || crypto.randomUUID()).trim();
+
+    // C2: Never allow client-controlled simulateStatus to mint tickets unless PAYMENTS_SANDBOX=true
+    const isSandbox = process.env.PAYMENTS_SANDBOX === 'true';
+    const requestedStatus = ['COMPLETED', 'PENDING', 'FAILED'].includes(body.simulateStatus)
       ? body.simulateStatus
       : 'COMPLETED';
+    const effectiveStatus = isSandbox ? requestedStatus : 'PENDING';
 
     const existingPayment = await prisma.payment.findUnique({
       where: { idempotencyKey },
       include: { order: { include: { tickets: true } } },
     });
     if (existingPayment) {
-      return NextResponse.json({ order: existingPayment.order, payment: existingPayment, idempotentReplay: true });
+      const replayTickets = await Promise.all(
+        (existingPayment.order?.tickets || []).map(async (t) => {
+          const signedPayload = buildSignedQrPayload(t.qrToken, t.qrSignature);
+          return {
+            ...t,
+            signedPayload,
+            qrDataUrl: await generateQrDataUrl(signedPayload),
+            pdfUrl: `/api/tickets/${t.id}/pdf?token=${encodeURIComponent(t.qrToken)}`,
+          };
+        })
+      );
+      return NextResponse.json({
+        order: existingPayment.order,
+        payment: existingPayment,
+        tickets: replayTickets,
+        idempotentReplay: true,
+      });
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      // H1: Row-level lock on Event to prevent concurrent overselling race conditions
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
+
       const event = await tx.event.findUnique({ where: { id: eventId } });
       if (!event || event.status !== 'PUBLISHED') {
         throw new Error('Tickets can only be purchased for published events.');
@@ -73,11 +110,25 @@ export async function POST(req: Request) {
             : Math.min(subtotal, promo.discountValue);
         appliedPromoId = promo.id;
         appliedPromoCode = promo.code;
+
+        // M6: Atomic conditional increment to prevent promo over-redemption under concurrency
+        if (effectiveStatus !== 'FAILED') {
+          const updatedPromo = await tx.promoCode.updateMany({
+            where: { id: promo.id, isActive: true, timesUsed: { lt: promo.maxUses } },
+            data: { timesUsed: { increment: 1 } },
+          });
+          if (updatedPromo.count === 0) {
+            throw new Error('Promotional code usage limit has been reached.');
+          }
+        }
       }
 
       const totalAmount = Math.max(0, subtotal - discount);
+      // Free (UGX 0) orders settle immediately; paid orders follow effectiveStatus
+      const finalPaymentStatus = totalAmount === 0 && effectiveStatus !== 'FAILED' ? 'COMPLETED' : effectiveStatus;
       const orderCode = `ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-      const orderStatus = simulateStatus === 'COMPLETED' ? 'COMPLETED' : simulateStatus === 'PENDING' ? 'PENDING' : 'CANCELLED';
+      const orderStatus =
+        finalPaymentStatus === 'COMPLETED' ? 'COMPLETED' : finalPaymentStatus === 'PENDING' ? 'PENDING' : 'CANCELLED';
 
       const order = await tx.order.create({
         data: {
@@ -85,6 +136,9 @@ export async function POST(req: Request) {
           userId: user ? user.id : null,
           guestEmail,
           guestPhone,
+          holderName,
+          ticketType,
+          quantity,
           eventId,
           promoCode: appliedPromoCode,
           subtotal,
@@ -102,16 +156,13 @@ export async function POST(req: Request) {
           method: paymentMethod,
           provider: paymentProvider,
           providerReference: `${paymentProvider.slice(0, 3)}-${crypto.randomBytes(5).toString('hex').toUpperCase()}`,
-          status: simulateStatus,
-          paidAt: simulateStatus === 'COMPLETED' ? new Date() : null,
+          status: finalPaymentStatus,
+          paidAt: finalPaymentStatus === 'COMPLETED' ? new Date() : null,
         },
       });
 
       const tickets = [];
-      if (simulateStatus === 'COMPLETED') {
-        if (appliedPromoId) {
-          await tx.promoCode.update({ where: { id: appliedPromoId }, data: { timesUsed: { increment: 1 } } });
-        }
+      if (finalPaymentStatus === 'COMPLETED') {
         for (let i = 0; i < quantity; i++) {
           const qrToken = `TH-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
           const qrSignature = signQrToken(qrToken);
@@ -132,6 +183,7 @@ export async function POST(req: Request) {
         }
       }
 
+      void appliedPromoId;
       return { order, payment, tickets };
     });
 

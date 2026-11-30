@@ -1,8 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { createSessionCookie, verifyPassword, UserRole } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`login:${ip}`, 12, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many sign-in attempts. Please wait ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   try {
     const body = await req.json();
     const email = String(body.email || '').trim().toLowerCase();
@@ -25,6 +35,7 @@ export async function POST(req: Request) {
       email: user.email,
       fullName: user.fullName,
       role: user.role as UserRole,
+      sessionVersion: user.sessionVersion,
     });
 
     return NextResponse.json({

@@ -1,14 +1,25 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { parseKampalaDateTime } from '@/lib/validation';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const action = String(body.action || '');
 
-    // Public promo code validation for checkout
+    // Public promo code validation for checkout (rate-limited to prevent brute-force guessing)
     if (action === 'validate_promo') {
+      const ip = getClientIp(req);
+      const rl = checkRateLimit(`promo:${ip}`, 30, 60_000);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { valid: false, message: `Too many promo attempts. Try again in ${rl.retryAfterSec}s.` },
+          { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+        );
+      }
+
       const code = String(body.code || '').trim().toUpperCase();
       const subtotal = Number(body.subtotal || 0);
       if (!code) return NextResponse.json({ valid: false, message: 'Enter a promotional code.' }, { status: 400 });
@@ -42,10 +53,10 @@ export async function POST(req: Request) {
           code: String(body.code || '').trim().toUpperCase(),
           description: String(body.description || '').trim(),
           discountType: body.discountType === 'FIXED' ? 'FIXED' : 'PERCENT',
-          discountValue: Number(body.discountValue || 10),
-          validFrom: new Date(body.validFrom),
-          validUntil: new Date(body.validUntil),
-          maxUses: Math.max(1, Number(body.maxUses || 200)),
+          discountValue: Math.max(1, Number(body.discountValue || 10)),
+          validFrom: parseKampalaDateTime(String(body.validFrom || '')),
+          validUntil: parseKampalaDateTime(String(body.validUntil || '')),
+          maxUses: Math.max(1, Math.floor(Number(body.maxUses || 200))),
           isActive: body.isActive !== false,
         },
       });

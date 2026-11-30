@@ -14,6 +14,14 @@ export async function GET(req: Request) {
   const eventId = searchParams.get('eventId') || undefined;
   const format = searchParams.get('format') || 'json';
 
+  // H2: Tenant scoping for Organizers
+  const orgId = user.role === 'ORGANIZER' && user.organizationId ? user.organizationId : undefined;
+  const eventScope = {
+    ...(eventId ? { id: eventId } : {}),
+    ...(orgId ? { organizationId: orgId } : {}),
+  };
+  const hasEventScope = Boolean(eventId || orgId);
+
   let title = 'Financial Revenue Report (Completed Payments Only)';
   let headers: string[] = [];
   let rows: string[][] = [];
@@ -21,7 +29,7 @@ export async function GET(req: Request) {
   if (type === 'events') {
     title = 'Events Summary Report';
     const events = await prisma.event.findMany({
-      where: eventId ? { id: eventId } : {},
+      where: hasEventScope ? eventScope : {},
       include: { venue: true, orders: { include: { tickets: true } } },
     });
     headers = ['Event Name', 'Venue', 'Date', 'Status', 'Ticket Limit', 'Sold', 'Checked In'];
@@ -34,7 +42,7 @@ export async function GET(req: Request) {
   } else if (type === 'tickets') {
     title = 'Ticket Sales Report';
     const tickets = await prisma.ticket.findMany({
-      where: eventId ? { order: { eventId } } : {},
+      where: hasEventScope ? { order: { event: eventScope } } : {},
       include: { order: { include: { event: true } } },
     });
     headers = ['Ticket ID', 'Order', 'Event', 'Holder', 'Category', 'Price (UGX)', 'Status'];
@@ -44,7 +52,7 @@ export async function GET(req: Request) {
   } else if (type === 'attendance') {
     title = 'Gate Attendance Report';
     const tickets = await prisma.ticket.findMany({
-      where: { status: 'USED', ...(eventId ? { order: { eventId } } : {}) },
+      where: { status: 'USED', ...(hasEventScope ? { order: { event: eventScope } } : {}) },
       include: { order: { include: { event: true } }, checkedInBy: true },
     });
     headers = ['Ticket ID', 'Event', 'Holder', 'Category', 'Checked In At', 'Gate Staff'];
@@ -59,7 +67,7 @@ export async function GET(req: Request) {
   } else if (type === 'performance') {
     title = 'Athlete Performance Report';
     const results = await prisma.raceResult.findMany({
-      where: eventId ? { registration: { race: { eventId } } } : {},
+      where: hasEventScope ? { registration: { race: { event: eventScope } } } : {},
       include: {
         registration: {
           include: {
@@ -85,7 +93,9 @@ export async function GET(req: Request) {
     const payments = await prisma.payment.findMany({
       where: {
         status: 'COMPLETED',
-        ...(eventId ? { OR: [{ order: { eventId } }, { registration: { race: { eventId } } }] } : {}),
+        ...(hasEventScope
+          ? { OR: [{ order: { event: eventScope } }, { registration: { race: { event: eventScope } } }] }
+          : {}),
       },
       include: { order: { include: { event: true } }, registration: { include: { race: { include: { event: true } } } } },
     });
@@ -111,7 +121,7 @@ export async function GET(req: Request) {
   }
 
   if (format === 'excel') {
-    const xlsxBuf = generateReportExcelBuffer(title, headers, rows);
+    const xlsxBuf = await generateReportExcelBuffer(title, headers, rows);
     return new NextResponse(new Uint8Array(xlsxBuf), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

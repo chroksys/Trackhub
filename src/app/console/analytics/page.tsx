@@ -13,9 +13,14 @@ export default async function ConsoleAnalyticsPage({ searchParams }: { searchPar
   if (!user || !['ADMIN', 'ORGANIZER'].includes(user.role)) redirect('/console');
 
   const { eventId } = await searchParams;
+  const orgId = user.role === 'ORGANIZER' && user.organizationId ? user.organizationId : undefined;
   const [analytics, events] = await Promise.all([
-    getDashboardAnalytics(eventId || undefined),
-    prisma.event.findMany({ select: { id: true, eventName: true }, orderBy: { startDateTime: 'desc' } }),
+    getDashboardAnalytics(eventId || undefined, orgId),
+    prisma.event.findMany({
+      where: orgId ? { organizationId: orgId } : {},
+      select: { id: true, eventName: true },
+      orderBy: { startDateTime: 'desc' },
+    }),
   ]);
 
   const kpis = [

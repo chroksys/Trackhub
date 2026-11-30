@@ -11,11 +11,13 @@ interface ManifestTicket {
   qrToken: string;
   qrSignature: string;
   status: string;
+  eventId?: string;
   eventName: string;
 }
 
 interface PendingSyncItem {
   qrCode: string;
+  eventId?: string;
   offlineCheckedInAt: string;
 }
 
@@ -78,19 +80,44 @@ export function OfflineScannerClient({
     if (queue.length === 0) return;
 
     const remaining: PendingSyncItem[] = [];
+    let synced = 0;
+    let conflicts = 0;
+
     for (const item of queue) {
       try {
-        await fetch('/api/tickets/scan', {
+        const res = await fetch('/api/tickets/scan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(item),
         });
+        if (res.ok) {
+          synced += 1;
+        } else if (res.status === 409 || res.status === 400 || res.status === 404) {
+          // Server definitively rejected (duplicate/forged/wrong event) — drop from queue and alert staff
+          conflicts += 1;
+        } else {
+          remaining.push(item);
+        }
       } catch {
         remaining.push(item);
       }
     }
     localStorage.setItem(QUEUE_KEY, JSON.stringify(remaining));
     setQueuedCount(remaining.length);
+
+    if (conflicts > 0) {
+      setScanResult({
+        ok: false,
+        title: `Offline Sync Completed with ${conflicts} Conflict(s)`,
+        detail: `${synced} check-in(s) confirmed; ${conflicts} scan(s) were rejected as duplicate or invalid on the server.`,
+      });
+    } else if (synced > 0) {
+      setScanResult({
+        ok: true,
+        title: `Synced ${synced} Offline Gate Admission(s)`,
+        detail: remaining.length > 0 ? `${remaining.length} still pending retry.` : 'All queued admissions confirmed.',
+      });
+    }
   }
 
   async function validateQr(rawToken: string) {
@@ -102,15 +129,24 @@ export function OfflineScannerClient({
     if (!navigator.onLine) {
       const saved = localStorage.getItem(MANIFEST_KEY);
       const manifest: ManifestTicket[] = saved ? JSON.parse(saved) : [];
-      const [tokenPart, sigPart] = clean.split('.');
+      const parts = clean.split('.');
+      if (parts.length !== 2 || !parts[0] || !parts[1]) {
+        setScanResult({ ok: false, title: 'OFFLINE REJECTED — Signed QR payload (TOKEN.SIGNATURE) is required.' });
+        return;
+      }
+      const [tokenPart, sigPart] = parts;
       const found = manifest.find((m) => m.qrToken === tokenPart);
 
       if (!found) {
         setScanResult({ ok: false, title: 'OFFLINE REJECTED — Ticket not found in local manifest.' });
         return;
       }
-      if (sigPart && found.qrSignature !== sigPart) {
+      if (found.qrSignature.toUpperCase() !== sigPart.toUpperCase()) {
         setScanResult({ ok: false, title: 'OFFLINE FORGERY REJECTED — HMAC signature mismatch.' });
+        return;
+      }
+      if (selectedEvent && found.eventId && found.eventId !== selectedEvent) {
+        setScanResult({ ok: false, title: `OFFLINE WRONG EVENT — Pass belongs to ${found.eventName}.` });
         return;
       }
       if (found.status === 'USED') {
@@ -126,7 +162,7 @@ export function OfflineScannerClient({
       localStorage.setItem(MANIFEST_KEY, JSON.stringify(manifest));
       const queue: PendingSyncItem[] = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
       const ts = new Date().toISOString();
-      queue.push({ qrCode: clean, offlineCheckedInAt: ts });
+      queue.push({ qrCode: clean, eventId: selectedEvent || undefined, offlineCheckedInAt: ts });
       localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
       setQueuedCount(queue.length);
       setScanResult({
@@ -141,7 +177,7 @@ export function OfflineScannerClient({
     const res = await fetch('/api/tickets/scan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ qrCode: clean }),
+      body: JSON.stringify({ qrCode: clean, eventId: selectedEvent || undefined }),
     });
     const data = await res.json();
     if (data.valid) {

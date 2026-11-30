@@ -1,8 +1,18 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`forgot-password:${ip}`, 5, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many reset requests. Please wait ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   try {
     const body = await req.json();
     const email = String(body.email || '').trim().toLowerCase();
@@ -10,13 +20,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Please enter your registered email address.' }, { status: 400 });
     }
 
+    const genericMsg = 'If an active account exists for that email, a password reset code has been generated.';
     const user = await prisma.user.findUnique({ where: { email } });
     // Always return generic success message to prevent email enumeration
     if (!user || !user.isActive) {
-      return NextResponse.json({
-        ok: true,
-        message: 'If an active account exists for that email, a password reset code has been generated.',
-      });
+      return NextResponse.json({ ok: true, message: genericMsg });
     }
 
     const rawToken = crypto.randomBytes(16).toString('hex');
@@ -27,13 +35,14 @@ export async function POST(req: Request) {
       data: { email, tokenHash, expiresAt },
     });
 
-    console.log(`[TrackHub Password Reset] Email: ${email} | Token: ${rawToken}`);
+    // H5: Never log raw reset tokens to server logs, and never return devResetToken unless explicitly opted in during local dev
+    const allowDevToken =
+      process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_RESET_TOKEN === 'true';
 
     return NextResponse.json({
       ok: true,
-      message: 'Password reset token generated (valid for 30 minutes).',
-      // In local dev without SMTP, expose token for immediate testing
-      ...(process.env.NODE_ENV !== 'production' ? { devResetToken: rawToken } : {}),
+      message: genericMsg,
+      ...(allowDevToken ? { devResetToken: rawToken } : {}),
     });
   } catch {
     return NextResponse.json({ error: 'Could not process password reset request.' }, { status: 500 });

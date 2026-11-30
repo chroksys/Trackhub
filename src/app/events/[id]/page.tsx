@@ -22,6 +22,15 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   ]);
 
   if (!event) notFound();
+
+  // H3: Prevent public access to DRAFT or CANCELLED events (only Admin or owning Organizer may preview)
+  const isStaffViewer =
+    user &&
+    (user.role === 'ADMIN' ||
+      (user.role === 'ORGANIZER' && (!user.organizationId || event.organizationId === user.organizationId)));
+  if ((event.status === 'DRAFT' || event.status === 'CANCELLED') && !isStaffViewer) {
+    notFound();
+  }
   const sold = event.orders.reduce((s, o) => s + o.tickets.length, 0);
   const remaining = Math.max(0, event.ticketLimit - sold);
   const shareText = encodeURIComponent(`${event.eventName} — Book official QR tickets on TrackHub Uganda`);

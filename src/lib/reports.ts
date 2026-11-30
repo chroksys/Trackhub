@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { buildSignedQrPayload, generateQrPngBuffer } from './qr';
 
 export async function generateTicketPdfBytes(ticket: {
@@ -114,10 +114,32 @@ export async function generateReportPdfBytes(title: string, headers: string[], r
   return pdfDoc.save();
 }
 
-export function generateReportExcelBuffer(title: string, headers: string[], rows: string[][]): Buffer {
-  const wb = XLSX.utils.book_new();
-  const wsData = [[`TrackHub — ${title}`], [`Generated: ${new Date().toISOString()}`], [], headers, ...rows];
-  const ws = XLSX.utils.aoa_to_sheet(wsData);
-  XLSX.utils.book_append_sheet(wb, ws, 'TrackHub Report');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+export async function generateReportExcelBuffer(
+  title: string,
+  headers: string[],
+  rows: string[][]
+): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'TrackHub Enterprise';
+  wb.created = new Date();
+
+  const ws = wb.addWorksheet('TrackHub Report');
+  const titleRow = ws.addRow([`TrackHub — ${title}`]);
+  titleRow.font = { bold: true, size: 13 };
+  ws.addRow([`Generated: ${new Date().toISOString()}`]);
+  ws.addRow([]);
+
+  const headerRow = ws.addRow(headers);
+  headerRow.font = { bold: true };
+
+  for (const row of rows) {
+    ws.addRow(row.map((cell) => String(cell ?? '')));
+  }
+
+  ws.columns.forEach((col) => {
+    col.width = 22;
+  });
+
+  const arrayBuffer = await wb.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
 }

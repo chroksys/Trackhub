@@ -81,7 +81,7 @@ export function MarketingClient({
         </div>
         <div className="flex gap-2">
           <button onClick={() => setDrawer('promo')} className="th-btn-primary py-2 px-3 text-xs"><Plus className="w-4 h-4" /> New Promo</button>
-          <button onClick={() => setDrawer('broadcast')} className="th-btn-navy py-2 px-3 text-xs"><Plus className="w-4 h-4" /> Send Broadcast</button>
+          <button onClick={() => setDrawer('broadcast')} className="th-btn-navy py-2 px-3 text-xs"><Plus className="w-4 h-4" /> Queue Announcement</button>
         </div>
       </div>
 
@@ -133,7 +133,7 @@ export function MarketingClient({
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40">
           <div className="bg-white w-full max-w-md h-full overflow-y-auto p-6 shadow-2xl">
             <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-200">
-              <h3 className="text-2xl uppercase">{drawer === 'promo' ? 'New Promo Code' : 'Send Broadcast'}</h3>
+              <h3 className="text-2xl uppercase">{drawer === 'promo' ? 'New Promo Code' : 'Queue Announcement'}</h3>
               <button onClick={() => setDrawer(null)} className="p-1.5 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
             </div>
             {drawer === 'promo' ? (
@@ -166,7 +166,8 @@ export function MarketingClient({
                   </select>
                 </div>
                 <div><label className="th-label">Message</label><textarea rows={4} value={bMsg} onChange={(e) => setBMsg(e.target.value)} className="th-input" required /></div>
-                <button type="submit" className="th-btn-navy w-full py-3">Dispatch Broadcast</button>
+                <p className="text-[11px] text-slate-500">Announcements are logged to the broadcast queue. Configure SMTP/SMS credentials in production for automatic email/SMS delivery.</p>
+                <button type="submit" className="th-btn-navy w-full py-3">Log &amp; Queue Announcement</button>
               </form>
             )}
           </div>

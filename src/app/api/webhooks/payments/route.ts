@@ -3,23 +3,42 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { signQrToken } from '@/lib/qr';
 
+function safeCompare(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
 /**
  * Production Async Payment Webhook Handler (Flutterwave & Pesapal Uganda)
- * Verifies webhook secret header, logs WebhookEvent audit trail, and idempotently
- * settles PENDING Mobile Money / Card payments into COMPLETED orders + HMAC QR tickets.
+ * Strictly enforces cryptographic webhook secret verification for all providers,
+ * validates paid amount & currency, logs WebhookEvent + AuditLog, and idempotently
+ * settles PENDING Mobile Money / Card payments into exact-quantity HMAC QR tickets.
  */
 export async function POST(req: Request) {
   try {
     const provider = (req.headers.get('x-trackhub-provider') || 'FLUTTERWAVE').toUpperCase();
-    const flwHash = req.headers.get('verif-hash') || '';
-    const expectedHash = process.env.FLUTTERWAVE_SECRET_HASH || 'trackhub-flw-webhook-secret';
+    const isProd = process.env.NODE_ENV === 'production';
 
-    if (provider === 'FLUTTERWAVE' && flwHash && flwHash !== expectedHash) {
-      return NextResponse.json({ error: 'Invalid webhook signature.' }, { status: 401 });
+    if (provider === 'FLUTTERWAVE') {
+      const flwHash = req.headers.get('verif-hash')?.trim() || '';
+      const expectedHash = process.env.FLUTTERWAVE_SECRET_HASH?.trim() || (isProd ? '' : 'trackhub-flw-webhook-secret');
+      if (!flwHash || !expectedHash || !safeCompare(flwHash, expectedHash)) {
+        return NextResponse.json({ error: 'Invalid or missing Flutterwave webhook signature.' }, { status: 401 });
+      }
+    } else if (provider === 'PESAPAL') {
+      const pesapalSig = req.headers.get('x-pesapal-signature')?.trim() || '';
+      const expectedSig = process.env.PESAPAL_WEBHOOK_SECRET?.trim() || (isProd ? '' : 'trackhub-pesapal-webhook-secret');
+      if (!pesapalSig || !expectedSig || !safeCompare(pesapalSig, expectedSig)) {
+        return NextResponse.json({ error: 'Invalid or missing Pesapal webhook signature.' }, { status: 401 });
+      }
+    } else {
+      return NextResponse.json({ error: 'Unsupported payment provider.' }, { status: 400 });
     }
 
     const payload = await req.json();
-    const reference = String(payload.providerReference || payload.tx_ref || payload.OrderTrackingId || '');
+    const reference = String(payload.providerReference || payload.tx_ref || payload.OrderTrackingId || '').trim();
     const statusRaw = String(payload.status || '').toUpperCase();
     const finalStatus = statusRaw === 'SUCCESSFUL' || statusRaw === 'COMPLETED' ? 'COMPLETED' : 'FAILED';
 
@@ -51,6 +70,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, idempotent: true, message: 'Already settled.' });
     }
 
+    // Verify amount and currency when settling a successful payment
+    if (finalStatus === 'COMPLETED') {
+      if (payload.amount !== undefined && Number(payload.amount) < payment.amount) {
+        return NextResponse.json({ error: 'Paid amount is less than expected order total.' }, { status: 400 });
+      }
+      if (payload.currency && String(payload.currency).toUpperCase() !== 'UGX') {
+        return NextResponse.json({ error: 'Unexpected payment currency.' }, { status: 400 });
+      }
+    }
+
     await prisma.$transaction(async (tx) => {
       await tx.payment.update({
         where: { id: payment.id },
@@ -63,19 +92,28 @@ export async function POST(req: Request) {
           data: { status: finalStatus === 'COMPLETED' ? 'COMPLETED' : 'CANCELLED' },
         });
         if (finalStatus === 'COMPLETED' && payment.order.tickets.length === 0) {
-          const qrToken = `TH-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
-          await tx.ticket.create({
-            data: {
-              ticketCode: `TKT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
-              orderId: payment.orderId,
-              ticketType: 'REGULAR',
-              price: payment.amount,
-              holderName: 'Verified Mobile Money Holder',
-              qrToken,
-              qrSignature: signQrToken(qrToken),
-              status: 'VALID',
-            },
-          });
+          const qty = Math.max(1, payment.order.quantity || 1);
+          const unitPrice = Math.round(payment.amount / qty);
+          const baseHolder = payment.order.holderName || 'Verified Mobile Money Holder';
+          const tier = ['REGULAR', 'VIP', 'GROUP'].includes(payment.order.ticketType)
+            ? payment.order.ticketType
+            : 'REGULAR';
+
+          for (let i = 0; i < qty; i++) {
+            const qrToken = `TH-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+            await tx.ticket.create({
+              data: {
+                ticketCode: `TKT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+                orderId: payment.orderId,
+                ticketType: tier,
+                price: unitPrice,
+                holderName: qty === 1 ? baseHolder : `${baseHolder} (${i + 1}/${qty})`,
+                qrToken,
+                qrSignature: signQrToken(qrToken),
+                status: 'VALID',
+              },
+            });
+          }
         }
       } else if (payment.registrationId) {
         await tx.registration.update({
@@ -83,6 +121,16 @@ export async function POST(req: Request) {
           data: { status: finalStatus === 'COMPLETED' ? 'CONFIRMED' : 'CANCELLED' },
         });
       }
+
+      await tx.auditLog.create({
+        data: {
+          actorEmail: `webhook:${provider.toLowerCase()}`,
+          action: finalStatus === 'COMPLETED' ? 'PAYMENT_SETTLED' : 'PAYMENT_FAILED',
+          entityType: 'Payment',
+          entityId: payment.id,
+          details: `${provider} ref ${reference} (${finalStatus}) UGX ${Math.round(payment.amount).toLocaleString('en-UG')}`,
+        },
+      });
 
       await tx.webhookEvent.update({ where: { id: webhookLog.id }, data: { processed: true } });
     });

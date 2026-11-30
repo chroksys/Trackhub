@@ -21,9 +21,11 @@ export default async function ConsoleDashboardPage() {
 
   // ADMIN / ORGANIZER BENTO CONTROL CENTER
   if (user.role === 'ADMIN' || user.role === 'ORGANIZER') {
+    const orgId = user.role === 'ORGANIZER' && user.organizationId ? user.organizationId : undefined;
     const [analytics, recentOrders] = await Promise.all([
-      getDashboardAnalytics(),
+      getDashboardAnalytics(undefined, orgId),
       prisma.order.findMany({
+        where: orgId ? { event: { organizationId: orgId } } : {},
         include: { user: true, event: true },
         orderBy: { createdAt: 'desc' },
         take: 6,

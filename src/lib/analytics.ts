@@ -1,23 +1,36 @@
 import { prisma } from './prisma';
 
-export async function getDashboardAnalytics(eventId?: string) {
+export async function getDashboardAnalytics(eventId?: string, organizationId?: string) {
   const now = new Date();
 
-  const eventWhere = eventId ? { id: eventId } : {};
+  const eventWhere = {
+    ...(eventId ? { id: eventId } : {}),
+    ...(organizationId ? { organizationId } : {}),
+  };
+
+  const eventScopeFilter = {
+    ...(eventId ? { id: eventId } : {}),
+    ...(organizationId ? { organizationId } : {}),
+  };
+  const hasEventScope = Boolean(eventId || organizationId);
+
   const ticketWhere = {
     status: { in: ['VALID', 'USED'] },
-    ...(eventId ? { order: { eventId } } : {}),
+    ...(hasEventScope ? { order: { event: eventScopeFilter } } : {}),
   };
   const paymentWhere = {
     status: 'COMPLETED',
-    ...(eventId
+    ...(hasEventScope
       ? {
-          OR: [{ order: { eventId } }, { registration: { race: { eventId } } }],
+          OR: [
+            { order: { event: eventScopeFilter } },
+            { registration: { race: { event: eventScopeFilter } } },
+          ],
         }
       : {}),
   };
-  const raceWhere = eventId ? { eventId } : {};
-  const resultWhere = eventId ? { registration: { race: { eventId } } } : {};
+  const raceWhere = hasEventScope ? { event: eventScopeFilter } : {};
+  const resultWhere = hasEventScope ? { registration: { race: { event: eventScopeFilter } } } : {};
 
   const [
     events,
@@ -55,8 +68,8 @@ export async function getDashboardAnalytics(eventId?: string) {
       },
       orderBy: [{ position: 'asc' }, { recordedAt: 'desc' }],
     }),
-    eventId
-      ? prisma.athlete.count({ where: { registrations: { some: { race: { eventId } } } } })
+    hasEventScope
+      ? prisma.athlete.count({ where: { registrations: { some: { race: { event: eventScopeFilter } } } } })
       : prisma.athlete.count(),
     prisma.club.findMany({ include: { _count: { select: { athletes: true } } }, orderBy: { name: 'asc' } }),
   ]);

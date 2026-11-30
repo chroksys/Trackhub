@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getSessionUser, hashPassword, verifyPassword } from '@/lib/auth';
+import { createSessionCookie, getSessionUser, hashPassword, UserRole, verifyPassword } from '@/lib/auth';
 
 export async function PATCH(req: Request) {
   const user = await getSessionUser();
@@ -9,7 +9,7 @@ export async function PATCH(req: Request) {
   try {
     const body = await req.json();
 
-    // Change Password flow
+    // Change Password flow (M12: revoke all other sessions and issue fresh cookie for current session)
     if (body.action === 'change_password') {
       const currentPassword = String(body.currentPassword || '');
       const newPassword = String(body.newPassword || '');
@@ -21,8 +21,18 @@ export async function PATCH(req: Request) {
         return NextResponse.json({ error: 'Current password is incorrect.' }, { status: 400 });
       }
       const passwordHash = await hashPassword(newPassword);
-      await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
-      return NextResponse.json({ ok: true, message: 'Password changed successfully.' });
+      const updatedUser = await prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash, sessionVersion: { increment: 1 } },
+      });
+      await createSessionCookie({
+        userId: updatedUser.id,
+        email: updatedUser.email,
+        fullName: updatedUser.fullName,
+        role: updatedUser.role as UserRole,
+        sessionVersion: updatedUser.sessionVersion,
+      });
+      return NextResponse.json({ ok: true, message: 'Password changed and other sessions signed out.' });
     }
 
     // Profile Update flow
