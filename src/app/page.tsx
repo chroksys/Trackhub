@@ -223,21 +223,21 @@ export default async function HomePage() {
           </div>
         )}
 
-        {/* Official Uganda Partners & Payment Rails */}
-        <div className="mt-14">
-          <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
-            <div>
-              <span className="th-badge th-badge-navy mb-2">Uganda Ecosystem</span>
-              <h2 className="text-2xl sm:text-3xl uppercase">Official Partners &amp; Payment Rails</h2>
-            </div>
-            <p className="text-xs text-slate-500">Async MTN MoMo, Airtel Money &amp; Ugandan Bank settlement</p>
+        {/* Official Uganda Partners & Payment Rails — Borderless Left-to-Right Marquee */}
+        <div className="mt-16 pt-10 border-t border-slate-200/70">
+          <div className="text-center mb-8">
+            <span className="th-badge th-badge-neutral mb-2">Uganda Ecosystem</span>
+            <h2 className="text-2xl sm:text-3xl uppercase">Official Partners &amp; Payment Rails</h2>
+            <p className="text-xs text-slate-500 mt-1">Trusted mobile money &amp; institutional settlement across Uganda</p>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-            {partners.map((p) => (
-              <div key={p.alt} className="bg-white border border-[#E2E8F0] rounded-xl h-20 px-4 flex items-center justify-center">
-                <img src={p.src} alt={p.alt} className="max-h-11 max-w-full object-contain" />
-              </div>
-            ))}
+          <div className="th-marquee-shell py-4">
+            <div className="th-marquee-track">
+              {[...partners, ...partners].map((p, idx) => (
+                <div key={`${p.alt}-${idx}`} className="flex items-center justify-center shrink-0 px-2">
+                  <img src={p.src} alt={p.alt} className="th-partner-logo" />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
