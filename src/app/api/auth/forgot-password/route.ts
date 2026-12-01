@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { getAppBaseUrl, isEmailConfigured, sendPasswordResetEmail } from '@/lib/email';
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Please enter your registered email address.' }, { status: 400 });
     }
 
-    const genericMsg = 'If an active account exists for that email, a password reset code has been generated.';
+    const genericMsg = 'If an active account exists for that email, a password reset link has been sent to your inbox.';
     const user = await prisma.user.findUnique({ where: { email } });
     // Always return generic success message to prevent email enumeration
     if (!user || !user.isActive) {
@@ -34,6 +35,11 @@ export async function POST(req: Request) {
     await prisma.passwordResetToken.create({
       data: { email, tokenHash, expiresAt },
     });
+
+    if (isEmailConfigured()) {
+      const resetUrl = `${getAppBaseUrl(req)}/forgot-password?token=${encodeURIComponent(rawToken)}`;
+      await sendPasswordResetEmail({ to: email, resetUrl, rawToken });
+    }
 
     // H5: Never log raw reset tokens to server logs, and never return devResetToken unless explicitly opted in during local dev
     const allowDevToken =

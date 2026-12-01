@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { createSessionCookie, verifyPassword, UserRole } from '@/lib/auth';
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+import { isEmailConfigured } from '@/lib/email';
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -29,6 +30,16 @@ export async function POST(req: Request) {
     if (!user.isActive) {
       return NextResponse.json({ error: 'Account is deactivated. Contact an administrator.' }, { status: 403 });
     }
+    if (isEmailConfigured() && !user.emailVerifiedAt && user.role !== 'ADMIN') {
+      return NextResponse.json(
+        {
+          error: 'Please verify your email address before signing in. Check your inbox or request a new verification link.',
+          code: 'EMAIL_NOT_VERIFIED',
+          email: user.email,
+        },
+        { status: 403 }
+      );
+    }
 
     await createSessionCookie({
       userId: user.id,
@@ -41,7 +52,8 @@ export async function POST(req: Request) {
     return NextResponse.json({
       user: { id: user.id, fullName: user.fullName, email: user.email, role: user.role },
     });
-  } catch {
+  } catch (err) {
+    console.error('[TrackHub Login Error]', (err as Error).message);
     return NextResponse.json({ error: 'Authentication failed.' }, { status: 500 });
   }
 }

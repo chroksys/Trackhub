@@ -40,6 +40,7 @@ export async function POST(req: Request) {
           phoneNumber,
           role,
           passwordHash,
+          emailVerifiedAt: new Date(),
           organizationId: user.organizationId || undefined,
           ...(role === 'ATHLETE' ? { athleteProfile: { create: { gender: 'MALE' } } } : {}),
         },

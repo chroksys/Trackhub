@@ -27,20 +27,23 @@ model User {
   email        String   @unique
   phoneNumber  String   @default("")
   passwordHash   String
-  role           String   @default("FAN") // ADMIN | ORGANIZER | ATHLETE | FAN | REFEREE | GATE_STAFF
-  isActive       Boolean  @default(true)
-  sessionVersion Int      @default(1)
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  createdAt    DateTime @default(now())
+  role            String    @default("FAN") // ADMIN | ORGANIZER | ATHLETE | FAN | REFEREE | GATE_STAFF
+  isActive        Boolean   @default(true)
+  emailVerifiedAt DateTime?
+  sessionVersion  Int       @default(1)
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
 
-  athleteProfile  Athlete?
-  createdEvents   Event[]         @relation("EventCreator")
-  assignedRaces   Race[]          @relation("RaceReferee")
-  orders          Order[]
-  checkedTickets  Ticket[]        @relation("GateChecker")
-  recordedResults RaceResult[]    @relation("ResultRecorder")
-  announcements   Announcement[]  @relation("AnnouncementSender")
+  athleteProfile     Athlete?
+  createdEvents      Event[]                  @relation("EventCreator")
+  assignedRaces      Race[]                   @relation("RaceReferee")
+  orders             Order[]
+  checkedTickets     Ticket[]                 @relation("GateChecker")
+  recordedResults    RaceResult[]             @relation("ResultRecorder")
+  announcements      Announcement[]           @relation("AnnouncementSender")
+  verificationTokens EmailVerificationToken[]
+  sentInvites        StaffInvite[]            @relation("InviteSender")
 }
 
 model Club {
@@ -271,4 +274,33 @@ model AuditLog {
   entityId   String   @default("")
   details    String   @default("")
   createdAt  DateTime @default(now())
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model StaffInvite {
+  id             String    @id @default(cuid())
+  email          String
+  fullName       String    @default("")
+  role           String    @default("ORGANIZER") // ADMIN | ORGANIZER | REFEREE | GATE_STAFF
+  organizationId String?
+  invitedById    String
+  invitedBy      User      @relation("InviteSender", fields: [invitedById], references: [id], onDelete: Restrict)
+  tokenHash      String    @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([email])
 }

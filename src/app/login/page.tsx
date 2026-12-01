@@ -9,12 +9,16 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendMsg, setResendMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setNeedsVerification(false);
+    setResendMsg('');
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -24,10 +28,24 @@ export default function LoginPage() {
     setLoading(false);
     if (!res.ok) {
       setError(data.error || 'Invalid credentials.');
+      if (data.code === 'EMAIL_NOT_VERIFIED') {
+        setNeedsVerification(true);
+      }
       return;
     }
     router.push('/console');
     router.refresh();
+  }
+
+  async function handleResendVerification() {
+    setResendMsg('');
+    const res = await fetch('/api/auth/resend-verification', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json();
+    setResendMsg(data.message || data.error || 'Verification email sent.');
   }
 
   return (
@@ -55,12 +73,26 @@ export default function LoginPage() {
           <h1 className="text-3xl uppercase mb-1">Sign In</h1>
           <p className="text-sm text-slate-500 mb-6">Enter your registered email and password to open your role workspace.</p>
 
-          {error && <div className="mb-4 p-3 rounded-xl bg-red-50 text-red-700 text-xs font-semibold">{error}</div>}
+          {error && (
+            <div className="mb-4 p-3 rounded-xl bg-red-50 text-red-700 text-xs font-semibold space-y-2">
+              <div>{error}</div>
+              {needsVerification && (
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  className="underline font-bold text-[#0E1A2B] hover:text-[#F2542D]"
+                >
+                  Resend verification email
+                </button>
+              )}
+              {resendMsg && <div className="text-emerald-700 font-medium">{resendMsg}</div>}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="th-label">Email Address</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="th-input" placeholder="admin@trackhub.ug" required />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="th-input" placeholder="you@example.com" required />
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -77,7 +109,7 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-6 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-            Staff accounts (Referees &amp; Gate Staff) are provisioned by an Administrator under <strong>Users &amp; Settings</strong>. Fans &amp; Athletes can self-register below.
+            Staff &amp; Organizers join via email invitation from an Administrator under <strong>Users &amp; Settings</strong>. Fans &amp; Athletes can self-register below.
           </div>
 
           <p className="text-xs text-slate-500 text-center mt-5">
