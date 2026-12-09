@@ -16,10 +16,6 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### Clean Administrator Login
-- **Email:** `admin@trackhub.ug`
-- **Password:** `TrackHub2026!`
-
 All data tables start empty so you can enter your own real venues, clubs, events, races, staff, and tickets from scratch.
 
 ---
