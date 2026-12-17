@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { Building2, CalendarDays, MapPin, ShieldCheck, Ticket as TicketIcon } from 'lucide-react';
 
 export function TicketingSalesClient({
   isAdmin,
@@ -19,6 +20,12 @@ export function TicketingSalesClient({
     ticketType: string;
     price: number;
     eventName: string;
+    eventDate: string;
+    bannerImage: string;
+    venueName: string;
+    venueLocation: string;
+    hostName: string;
+    hostContact: string;
     signedPayload: string;
     qrDataUrl: string;
   };
@@ -131,29 +138,110 @@ export function TicketingSalesClient({
       {tab === 'tickets' && (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
           {showDemo && (
-            <div className="th-card overflow-hidden flex flex-col border-2 border-dashed border-[#F2542D]/50">
-              <div className="bg-gradient-to-r from-[#0E1A2B] to-[#1E3350] text-white p-4 flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-[11px] font-mono text-amber-300">{demoTicket.ticketCode} &bull; SAMPLE</div>
-                  <h4 className="text-lg uppercase text-white leading-tight mt-0.5">{demoTicket.eventName}</h4>
+            <div className="rounded-2xl overflow-hidden flex flex-col bg-white shadow-lg border border-slate-200 ring-2 ring-[#F2542D]/30">
+              {/* Top Stadium Banner Header */}
+              <div className="relative bg-[#0E1A2B] text-white p-5 overflow-hidden">
+                <div
+                  className="absolute inset-0 bg-cover bg-center opacity-25"
+                  style={{ backgroundImage: `url('${demoTicket.bannerImage}')` }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-br from-[#0E1A2B]/95 via-[#0E1A2B]/80 to-[#F2542D]/30" />
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-200">
+                      <TicketIcon className="w-3.5 h-3.5 text-[#F2542D]" />
+                      TrackHub Official E-Pass
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#F2542D] text-white">
+                      Demo Preview
+                    </span>
+                  </div>
+                  <h4 className="font-heading font-extrabold text-xl uppercase text-white leading-tight">
+                    {demoTicket.eventName}
+                  </h4>
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-200 bg-white/10 backdrop-blur px-2.5 py-1 rounded-lg">
+                    <Building2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Hosted by {demoTicket.hostName}</span>
+                  </div>
                 </div>
-                <span className="th-badge th-badge-orange">DEMO PREVIEW</span>
               </div>
-              <div className="p-4 flex-1 flex flex-col">
-                <div className="bg-amber-50/60 border border-dashed border-amber-300 rounded-xl p-3 text-center mb-3">
-                  <img src={demoTicket.qrDataUrl} alt="Demo QR Pass" className="w-36 h-36 mx-auto" />
-                  <div className="text-[10px] font-mono text-slate-500 mt-1 break-all">{demoTicket.signedPayload}</div>
+
+              {/* Competition & Venue Details */}
+              <div className="px-5 pt-4 pb-3 space-y-2.5 text-xs bg-white">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">
+                      <CalendarDays className="w-3 h-3 text-[#F2542D]" />
+                      Date &amp; Time
+                    </div>
+                    <div className="font-semibold text-[#0E1A2B] leading-snug">
+                      {new Date(demoTicket.eventDate).toLocaleString('en-UG', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">
+                      <MapPin className="w-3 h-3 text-[#1D6FE8]" />
+                      Venue
+                    </div>
+                    <div className="font-semibold text-[#0E1A2B] leading-snug truncate" title={demoTicket.venueName}>
+                      {demoTicket.venueName}
+                    </div>
+                    <div className="text-[10px] text-slate-500 truncate">{demoTicket.venueLocation}</div>
+                  </div>
                 </div>
-                <div className="text-xs space-y-1 mb-3">
-                  <div className="flex justify-between"><span className="text-slate-500">Holder</span><span className="font-semibold">{demoTicket.holderName}</span></div>
-                  <div className="flex justify-between"><span className="text-slate-500">Category</span><span>{demoTicket.ticketType}</span></div>
-                  <div className="flex justify-between"><span className="text-slate-500">Price</span><span className="font-bold">UGX {Math.round(demoTicket.price).toLocaleString()}</span></div>
+
+                <div className="flex items-center justify-between text-[11px] px-1 pt-0.5 text-slate-600">
+                  <span>Host Contact: <strong className="text-[#0E1A2B]">{demoTicket.hostContact}</strong></span>
+                  <span className="font-mono font-bold text-[#F2542D]">{demoTicket.ticketCode}</span>
                 </div>
-                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 mb-3 leading-relaxed">
-                  Sample preview of an official TrackHub QR pass. Not valid for stadium gate entry — purchase a ticket on any published event to issue a verified pass.
+              </div>
+
+              {/* Perforated Ticket Tear Line */}
+              <div className="relative flex items-center py-1 bg-white">
+                <div className="w-4 h-7 bg-[#F3F5F8] rounded-r-full border-r border-y border-slate-200 -ml-px" />
+                <div className="flex-1 border-t-2 border-dashed border-slate-200 mx-2" />
+                <div className="w-4 h-7 bg-[#F3F5F8] rounded-l-full border-l border-y border-slate-200 -mr-px" />
+              </div>
+
+              {/* QR Stub & Holder Info */}
+              <div className="px-5 pt-2 pb-5 flex-1 flex flex-col bg-white">
+                <div className="flex items-center gap-4 bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
+                  <div className="bg-white p-1.5 rounded-lg border border-slate-200 shrink-0">
+                    <img src={demoTicket.qrDataUrl} alt="Demo QR Pass" className="w-24 h-24" />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5 text-xs">
+                    <div>
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Pass Holder</div>
+                      <div className="font-bold text-[#0E1A2B] truncate">{demoTicket.holderName}</div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Tier</div>
+                        <span className="th-badge th-badge-navy mt-0.5">{demoTicket.ticketType} STAND</span>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Value</div>
+                        <div className="font-heading font-extrabold text-sm text-[#F2542D]">
+                          UGX {Math.round(demoTicket.price).toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 text-[10px] text-emerald-700 font-semibold pt-0.5">
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>HMAC-SHA256 Offline Gate Ready</span>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3 leading-relaxed">
+                  <strong>Sample Preview:</strong> Not valid for stadium entry. Book a ticket on any published competition to issue your official signed QR pass.
                 </p>
-                <Link href="/" className="th-btn-primary w-full py-2 text-xs text-center mt-auto">
-                  Browse Published Events
+
+                <Link href="/" className="th-btn-primary w-full py-2.5 text-xs text-center mt-auto">
+                  Explore Events &amp; Book Official Pass
                 </Link>
               </div>
             </div>

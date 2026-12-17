@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Building2, CalendarDays, MapPin, ShieldCheck, Ticket as TicketIcon } from 'lucide-react';
 
 interface IssuedTicket {
   id: string;
@@ -17,6 +18,12 @@ interface CheckoutProps {
   event: {
     id: string;
     eventName: string;
+    startDateTime: string;
+    bannerImage: string;
+    venueName: string;
+    venueLocation: string;
+    hostName: string;
+    hostContact: string;
     regularPrice: number;
     vipPrice: number;
     groupPrice: number;
@@ -201,17 +208,83 @@ export function TicketCheckoutPanel({ event, user, sampleQrDataUrl }: CheckoutPr
             {showDemoPreview ? 'Hide Sample QR Ticket' : 'Preview Sample QR Ticket →'}
           </button>
           {showDemoPreview && (
-            <div className="mt-2 p-3.5 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 text-center space-y-2">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-mono font-bold text-[#0E1A2B]">TKT-DEMO01</span>
-                <span className="th-badge th-badge-orange">SAMPLE PREVIEW</span>
+            <div className="mt-2.5 rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-md ring-2 ring-[#F2542D]/25">
+              {/* Compact Stadium Header */}
+              <div className="relative bg-[#0E1A2B] text-white p-4 overflow-hidden">
+                <div
+                  className="absolute inset-0 bg-cover bg-center opacity-25"
+                  style={{ backgroundImage: `url('${event.bannerImage}')` }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-br from-[#0E1A2B]/95 via-[#0E1A2B]/80 to-[#F2542D]/30" />
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-slate-200">
+                      <TicketIcon className="w-3 h-3 text-[#F2542D]" />
+                      TrackHub E-Pass
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-[#F2542D] text-white">
+                      Sample Preview
+                    </span>
+                  </div>
+                  <div className="font-heading font-extrabold text-base uppercase leading-tight text-white">
+                    {event.eventName}
+                  </div>
+                  <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-medium text-amber-200 bg-white/10 px-2 py-0.5 rounded-md">
+                    <Building2 className="w-3 h-3 shrink-0" />
+                    <span>Hosted by {event.hostName}</span>
+                  </div>
+                </div>
               </div>
-              <img src={sampleQrDataUrl} alt="Sample QR Ticket" className="w-32 h-32 mx-auto rounded-lg bg-white p-1 border border-amber-200" />
-              <div className="text-xs font-semibold text-[#0E1A2B]">
-                {holderName || user?.fullName || 'Sample Spectator'} &bull; {ticketType}
+
+              {/* Competition Details */}
+              <div className="px-3.5 pt-3 pb-2 space-y-1.5 text-[11px]">
+                <div className="flex items-center gap-1.5 text-slate-700">
+                  <CalendarDays className="w-3.5 h-3.5 text-[#F2542D] shrink-0" />
+                  <span className="font-semibold">
+                    {new Date(event.startDateTime).toLocaleString('en-UG', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-slate-700">
+                  <MapPin className="w-3.5 h-3.5 text-[#1D6FE8] shrink-0" />
+                  <span className="truncate">{event.venueName} &bull; {event.venueLocation}</span>
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
+                  <span>Host: {event.hostContact}</span>
+                  <span className="font-mono font-bold text-[#F2542D]">TKT-DEMO01</span>
+                </div>
               </div>
-              <div className="text-[11px] text-amber-800">
-                Preview only (not valid for gate entry). Complete checkout to receive your verified HMAC-signed pass.
+
+              {/* Perforated Divider */}
+              <div className="relative flex items-center py-0.5">
+                <div className="w-3 h-5 bg-slate-100 rounded-r-full border-r border-y border-slate-200 -ml-px" />
+                <div className="flex-1 border-t-2 border-dashed border-slate-200 mx-1.5" />
+                <div className="w-3 h-5 bg-slate-100 rounded-l-full border-l border-y border-slate-200 -mr-px" />
+              </div>
+
+              {/* QR Stub */}
+              <div className="px-3.5 pt-1.5 pb-3.5 space-y-2">
+                <div className="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                  <img src={sampleQrDataUrl} alt="Sample QR Ticket" className="w-20 h-20 rounded-lg bg-white p-1 border border-slate-200 shrink-0" />
+                  <div className="min-w-0 flex-1 space-y-1 text-[11px]">
+                    <div className="font-bold text-[#0E1A2B] truncate">{holderName || user?.fullName || 'Sample Spectator'}</div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="th-badge th-badge-navy">{ticketType}</span>
+                      <span className="font-heading font-extrabold text-xs text-[#F2542D]">
+                        UGX {Math.round(unitPrice).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-[10px] text-emerald-700 font-semibold">
+                      <ShieldCheck className="w-3 h-3 shrink-0" />
+                      <span>HMAC-SHA256 Signed Pass</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 text-center">
+                  Preview only (not valid for gate entry). Complete checkout below to issue your official pass.
+                </div>
               </div>
             </div>
           )}

@@ -17,6 +17,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
       where: { id },
       include: {
         venue: true,
+        organization: true,
+        createdBy: { select: { fullName: true } },
         races: { include: { _count: { select: { registrations: true } } }, orderBy: { startTime: 'asc' } },
         orders: { include: { tickets: { where: { status: { in: ['VALID', 'USED'] } }, select: { id: true } } } },
       },
@@ -159,6 +161,12 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             event={{
               id: event.id,
               eventName: event.eventName,
+              startDateTime: event.startDateTime.toISOString(),
+              bannerImage: event.bannerImage,
+              venueName: event.venue.name,
+              venueLocation: event.venue.location,
+              hostName: event.organization?.name || event.createdBy.fullName,
+              hostContact: event.organization?.contactEmail || 'events@trackhub.ug',
               regularPrice: event.regularPrice,
               vipPrice: event.vipPrice,
               groupPrice: event.groupPrice,

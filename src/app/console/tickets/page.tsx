@@ -37,7 +37,11 @@ export default async function ConsoleTicketsPage() {
     prisma.event.findFirst({
       where: { status: 'PUBLISHED' },
       orderBy: { startDateTime: 'asc' },
-      select: { eventName: true, regularPrice: true },
+      include: {
+        venue: true,
+        organization: true,
+        createdBy: { select: { fullName: true } },
+      },
     }),
   ]);
 
@@ -45,9 +49,15 @@ export default async function ConsoleTicketsPage() {
   const demoTicket = {
     ticketCode: 'TKT-DEMO01',
     holderName: user.fullName,
-    ticketType: 'REGULAR',
-    price: nextEvent?.regularPrice ?? 25000,
-    eventName: nextEvent?.eventName || 'Kampala Athletics Grand Prix (Sample)',
+    ticketType: 'VIP',
+    price: nextEvent?.vipPrice ?? nextEvent?.regularPrice ?? 75000,
+    eventName: nextEvent?.eventName || 'Kampala Athletics Grand Prix',
+    eventDate: (nextEvent?.startDateTime ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)).toISOString(),
+    bannerImage: nextEvent?.bannerImage || '/images/pexels-ansey-30144519.webp',
+    venueName: nextEvent?.venue?.name || 'Mandela National Stadium (Namboole)',
+    venueLocation: nextEvent?.venue?.location || 'Kampala, Uganda',
+    hostName: nextEvent?.organization?.name || nextEvent?.createdBy?.fullName || 'Uganda Athletics Federation',
+    hostContact: nextEvent?.organization?.contactEmail || 'events@trackhub.ug',
     signedPayload: demoPayload,
     qrDataUrl: await generateQrDataUrl(demoPayload),
   };
