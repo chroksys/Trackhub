@@ -378,41 +378,7 @@ export function TicketCheckoutPanel({ event, user, sampleQrDataUrl, vestStockByS
       </div>
 
       {!user && (
-        <div>
-        <div className="flex items-center justify-between mb-1">
-          <label className="th-label mb-0">Running Vest Size (Included in Package)</label>
-          <span className="text-[10px] font-semibold text-emerald-700">Free with ticket</span>
-        </div>
-        <div className="grid grid-cols-6 gap-1.5">
-          {VEST_SIZES.map((sz) => {
-            const hasStockData = Object.keys(vestStockBySize).length > 0;
-            const stock = vestStockBySize[sz];
-            const outOfStock = hasStockData && stock !== undefined && stock <= 0;
-            return (
-              <button
-                type="button"
-                key={sz}
-                disabled={outOfStock}
-                onClick={() => setVestSize(sz)}
-                className={`py-2 rounded-lg border text-center transition-colors ${
-                  vestSize === sz
-                    ? 'border-[#F2542D] bg-[#FFF1ED] text-[#0E1A2B] font-extrabold'
-                    : outOfStock
-                      ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed line-through'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 font-semibold'
-                }`}
-              >
-                <div className="text-xs">{sz}</div>
-                {hasStockData && stock !== undefined && (
-                  <div className="text-[9px] text-slate-400">{stock > 0 ? `${stock} left` : 'Out'}</div>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="th-label">Email (for receipt)</label>
             <input type="email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} placeholder="fan@example.com" className="th-input" required />
