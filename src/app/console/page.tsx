@@ -284,17 +284,28 @@ export default async function ConsoleDashboardPage() {
   }
 
   // ATHLETE / FAN DASHBOARD
-  const myTickets = await prisma.ticket.findMany({
-    where: { order: { userId: user.id } },
-    include: { order: { include: { event: true } } },
-    orderBy: { id: 'desc' },
-  });
-  const myRegs = user.athleteProfile
-    ? await prisma.registration.findMany({
-        where: { athleteId: user.athleteProfile.id },
-        include: { race: { include: { event: true } }, result: true },
-      })
-    : [];
+  const [myTickets, myRegs, publishedEvents] = await Promise.all([
+    prisma.ticket.findMany({
+      where: { order: { userId: user.id } },
+      include: { order: { include: { event: true } } },
+      orderBy: { id: 'desc' },
+    }),
+    user.athleteProfile
+      ? prisma.registration.findMany({
+          where: { athleteId: user.athleteProfile.id },
+          include: { race: { include: { event: true } }, result: true },
+        })
+      : Promise.resolve([]),
+    prisma.event.findMany({
+      where: { status: 'PUBLISHED' },
+      include: {
+        venue: true,
+        _count: { select: { races: true } },
+      },
+      orderBy: { startDateTime: 'asc' },
+      take: 6,
+    }),
+  ]);
 
   return (
     <ConsoleShell user={shellUser} title={user.role === 'ATHLETE' ? 'Athlete Performance Hub' : 'Fan Ticket Wallet'} subtitle="Your QR passes, race entries, and official marks">
@@ -312,10 +323,83 @@ export default async function ConsoleDashboardPage() {
           </div>
         )}
         <div className="th-card p-5">
-          <div className="text-xs font-bold uppercase text-slate-500">Browse Calendar</div>
-          <div className="text-sm text-slate-600 mt-1 mb-2">Discover published Uganda meets</div>
-          <Link href="/" className="th-btn-primary py-1.5 px-3 text-xs">Explore Events</Link>
+          <div className="text-xs font-bold uppercase text-slate-500">Published Events</div>
+          <div className="font-heading font-extrabold text-4xl text-[#0E1A2B] mt-1">{publishedEvents.length}</div>
+          <Link
+            href={user.role === 'ATHLETE' ? '/console/races/register' : '/'}
+            className="text-xs font-semibold text-[#F2542D]"
+          >
+            {user.role === 'ATHLETE' ? 'Browse & Register' : 'Explore Events'}
+          </Link>
         </div>
+      </div>
+
+      {/* Upcoming Published Events */}
+      <div className="th-card p-6 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 className="text-2xl uppercase">Upcoming Events</h3>
+            <p className="text-xs text-slate-500">
+              {user.role === 'ATHLETE'
+                ? 'Select any published competition below to view races and register.'
+                : 'Published Uganda athletics competitions open for spectator tickets.'}
+            </p>
+          </div>
+          <Link
+            href={user.role === 'ATHLETE' ? '/console/races/register' : '/'}
+            className="th-btn-primary py-2 px-3.5 text-xs"
+          >
+            {user.role === 'ATHLETE' ? 'View All Events & Races' : 'Explore Calendar'}
+          </Link>
+        </div>
+        {publishedEvents.length > 0 ? (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {publishedEvents.map((ev) => (
+              <div key={ev.id} className="rounded-xl border border-slate-200 overflow-hidden flex flex-col bg-white">
+                <div className="relative h-28 bg-[#0E1A2B]">
+                  <img src={ev.bannerImage} alt={ev.eventName} className="w-full h-full object-cover opacity-70" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0E1A2B]/90 via-[#0E1A2B]/30 to-transparent" />
+                  <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2">
+                    <span className="th-badge th-badge-orange">{ev._count.races} Races</span>
+                    <span className="text-[11px] font-semibold text-white">
+                      {new Date(ev.startDateTime).toLocaleDateString('en-UG', { dateStyle: 'medium' })}
+                    </span>
+                  </div>
+                </div>
+                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                  <div>
+                    <h4 className="font-heading font-bold text-lg uppercase text-[#0E1A2B] leading-tight">
+                      {ev.eventName}
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-0.5">{ev.venue.name}</p>
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    {user.role === 'ATHLETE' ? (
+                      <Link
+                        href={`/console/races/register?event=${ev.id}`}
+                        className="th-btn-primary py-1.5 px-3 text-xs flex-1 text-center"
+                      >
+                        Register for Races
+                      </Link>
+                    ) : (
+                      <Link
+                        href={`/events/${ev.id}`}
+                        className="th-btn-primary py-1.5 px-3 text-xs flex-1 text-center"
+                      >
+                        View Event
+                      </Link>
+                    )}
+                    <Link href={`/events/${ev.id}`} className="th-btn-outline py-1.5 px-3 text-xs">
+                      Details
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-slate-400 py-4 text-center">No published events are open yet.</p>
+        )}
       </div>
 
       {myRegs.length > 0 && (

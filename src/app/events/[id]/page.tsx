@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
@@ -31,6 +32,18 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   if ((event.status === 'DRAFT' || event.status === 'CANCELLED') && !isStaffViewer) {
     notFound();
   }
+  const isAthleteEligible = Boolean(user && ['ATHLETE', 'ADMIN', 'ORGANIZER'].includes(user.role));
+  const myRaceIds = new Set(
+    user?.athleteProfile
+      ? (
+          await prisma.registration.findMany({
+            where: { athleteId: user.athleteProfile.id, race: { eventId: event.id } },
+            select: { raceId: true },
+          })
+        ).map((r) => r.raceId)
+      : []
+  );
+
   const sold = event.orders.reduce((s, o) => s + o.tickets.length, 0);
   const remaining = Math.max(0, event.ticketLimit - sold);
   const shareText = encodeURIComponent(`${event.eventName} — Book official QR tickets on TrackHub Uganda`);
@@ -72,9 +85,19 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           </div>
 
           <div className="th-card p-6">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <h2 className="text-2xl uppercase">Race Schedule &amp; Entries</h2>
-              <span className="th-badge th-badge-navy">{event.races.length} Races</span>
+              <div className="flex items-center gap-2">
+                <span className="th-badge th-badge-navy">{event.races.length} Races</span>
+                {event.status === 'PUBLISHED' && (
+                  <Link
+                    href={isAthleteEligible ? `/console/races/register?event=${event.id}` : '/register'}
+                    className="th-btn-primary py-1.5 px-3 text-xs"
+                  >
+                    {isAthleteEligible ? 'Register as Athlete' : 'Athlete Sign Up'}
+                  </Link>
+                )}
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
@@ -85,20 +108,43 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                     <th className="py-2.5 px-3">Discipline</th>
                     <th className="py-2.5 px-3">Fee (UGX)</th>
                     <th className="py-2.5 px-3">Spots</th>
+                    <th className="py-2.5 px-3 text-right">Entry</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {event.races.map((r) => (
-                    <tr key={r.id}>
-                      <td className="py-3 px-3 font-semibold">{r.startTime}</td>
-                      <td className="py-3 px-3 font-semibold text-[#0E1A2B]">{r.raceName} <span className="text-xs text-slate-400">({r.distance})</span></td>
-                      <td className="py-3 px-3"><span className="th-badge th-badge-blue">{r.discipline}</span></td>
-                      <td className="py-3 px-3 font-semibold">{Math.round(r.entryFee).toLocaleString()}</td>
-                      <td className="py-3 px-3">{Math.max(0, r.maxEntries - r._count.registrations)} / {r.maxEntries}</td>
-                    </tr>
-                  ))}
+                  {event.races.map((r) => {
+                    const spotsLeft = Math.max(0, r.maxEntries - r._count.registrations);
+                    const alreadyRegistered = myRaceIds.has(r.id);
+                    return (
+                      <tr key={r.id}>
+                        <td className="py-3 px-3 font-semibold">{r.startTime}</td>
+                        <td className="py-3 px-3 font-semibold text-[#0E1A2B]">
+                          {r.raceName} <span className="text-xs text-slate-400">({r.distance} &bull; {r.category})</span>
+                        </td>
+                        <td className="py-3 px-3"><span className="th-badge th-badge-blue">{r.discipline}</span></td>
+                        <td className="py-3 px-3 font-semibold">{Math.round(r.entryFee).toLocaleString()}</td>
+                        <td className="py-3 px-3">{spotsLeft} / {r.maxEntries}</td>
+                        <td className="py-3 px-3 text-right">
+                          {event.status !== 'PUBLISHED' ? (
+                            <span className="text-xs text-slate-400">Closed</span>
+                          ) : alreadyRegistered ? (
+                            <span className="th-badge th-badge-success">Registered</span>
+                          ) : spotsLeft <= 0 ? (
+                            <span className="th-badge th-badge-danger">Full</span>
+                          ) : (
+                            <Link
+                              href={isAthleteEligible ? `/console/races/register?event=${event.id}` : '/register'}
+                              className="text-xs font-bold text-[#F2542D] hover:underline"
+                            >
+                              Register &rarr;
+                            </Link>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {event.races.length === 0 && (
-                    <tr><td colSpan={5} className="py-8 text-center text-slate-400">No races scheduled yet.</td></tr>
+                    <tr><td colSpan={6} className="py-8 text-center text-slate-400">No races scheduled yet.</td></tr>
                   )}
                 </tbody>
               </table>
