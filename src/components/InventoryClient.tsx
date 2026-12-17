@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, Package, Plus, Shirt, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Package, Plus, Shirt, X } from 'lucide-react';
 
 interface InventoryRow {
   id: string;
@@ -209,8 +209,7 @@ export function InventoryClient({
                 onClick={seedDefaultVests}
                 className="th-btn-navy py-2 px-3.5 text-xs"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                {busyId === 'seed' ? 'Initializing...' : 'Initialize Default Vests (XS–XXL)'}
+                {busyId === 'seed' ? 'Setting up...' : 'Quick Setup: Vest Sizes (XS–XXL)'}
               </button>
             )}
             <button type="button" onClick={() => setShowAdd(true)} className="th-btn-primary py-2 px-3.5 text-xs">
