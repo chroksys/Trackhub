@@ -6,12 +6,22 @@ import Link from 'next/link';
 
 export function TicketingSalesClient({
   isAdmin,
+  demoTicket,
   tickets,
   orders,
   payments,
   webhooks,
 }: {
   isAdmin: boolean;
+  demoTicket: {
+    ticketCode: string;
+    holderName: string;
+    ticketType: string;
+    price: number;
+    eventName: string;
+    signedPayload: string;
+    qrDataUrl: string;
+  };
   tickets: {
     id: string;
     ticketCode: string;
@@ -57,6 +67,7 @@ export function TicketingSalesClient({
   const router = useRouter();
   const [tab, setTab] = useState<'tickets' | 'orders' | 'payments' | 'webhooks'>('tickets');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [showDemo, setShowDemo] = useState(tickets.length === 0);
 
   async function issueRefund(paymentId: string) {
     if (!confirm('Issue refund? Linked order and QR tickets will be marked REFUNDED.')) return;
@@ -102,11 +113,51 @@ export function TicketingSalesClient({
             </>
           )}
         </div>
-        <Link href="/" className="th-btn-outline py-2 px-4 text-xs whitespace-nowrap self-start sm:self-auto shrink-0">Browse Events</Link>
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('tickets');
+              setShowDemo((prev) => !prev);
+            }}
+            className="th-btn-outline py-2 px-3.5 text-xs whitespace-nowrap"
+          >
+            {showDemo ? 'Hide Demo Ticket' : 'View Demo Ticket'}
+          </button>
+          <Link href="/" className="th-btn-outline py-2 px-4 text-xs whitespace-nowrap">Browse Events</Link>
+        </div>
       </div>
 
       {tab === 'tickets' && (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {showDemo && (
+            <div className="th-card overflow-hidden flex flex-col border-2 border-dashed border-[#F2542D]/50">
+              <div className="bg-gradient-to-r from-[#0E1A2B] to-[#1E3350] text-white p-4 flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-mono text-amber-300">{demoTicket.ticketCode} &bull; SAMPLE</div>
+                  <h4 className="text-lg uppercase text-white leading-tight mt-0.5">{demoTicket.eventName}</h4>
+                </div>
+                <span className="th-badge th-badge-orange">DEMO PREVIEW</span>
+              </div>
+              <div className="p-4 flex-1 flex flex-col">
+                <div className="bg-amber-50/60 border border-dashed border-amber-300 rounded-xl p-3 text-center mb-3">
+                  <img src={demoTicket.qrDataUrl} alt="Demo QR Pass" className="w-36 h-36 mx-auto" />
+                  <div className="text-[10px] font-mono text-slate-500 mt-1 break-all">{demoTicket.signedPayload}</div>
+                </div>
+                <div className="text-xs space-y-1 mb-3">
+                  <div className="flex justify-between"><span className="text-slate-500">Holder</span><span className="font-semibold">{demoTicket.holderName}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Category</span><span>{demoTicket.ticketType}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Price</span><span className="font-bold">UGX {Math.round(demoTicket.price).toLocaleString()}</span></div>
+                </div>
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 mb-3 leading-relaxed">
+                  Sample preview of an official TrackHub QR pass. Not valid for stadium gate entry — purchase a ticket on any published event to issue a verified pass.
+                </p>
+                <Link href="/" className="th-btn-primary w-full py-2 text-xs text-center mt-auto">
+                  Browse Published Events
+                </Link>
+              </div>
+            </div>
+          )}
           {tickets.map((t) => (
             <div key={t.id} className="th-card overflow-hidden flex flex-col">
               <div className="bg-[#0E1A2B] text-white p-4 flex items-start justify-between gap-2">
@@ -132,7 +183,7 @@ export function TicketingSalesClient({
               </div>
             </div>
           ))}
-          {tickets.length === 0 && (
+          {tickets.length === 0 && !showDemo && (
             <div className="col-span-full th-card p-10 text-center text-slate-400">No QR tickets issued yet.</div>
           )}
         </div>

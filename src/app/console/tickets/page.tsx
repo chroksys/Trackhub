@@ -13,7 +13,7 @@ export default async function ConsoleTicketsPage() {
 
   const isAdmin = user.role === 'ADMIN' || user.role === 'ORGANIZER';
 
-  const [ticketsRaw, ordersRaw, paymentsRaw, webhooksRaw] = await Promise.all([
+  const [ticketsRaw, ordersRaw, paymentsRaw, webhooksRaw, nextEvent] = await Promise.all([
     prisma.ticket.findMany({
       where: isAdmin ? {} : { order: { userId: user.id } },
       include: { order: { include: { event: true } } },
@@ -34,7 +34,23 @@ export default async function ConsoleTicketsPage() {
         })
       : Promise.resolve([]),
     isAdmin ? prisma.webhookEvent.findMany({ orderBy: { receivedAt: 'desc' }, take: 25 }) : Promise.resolve([]),
+    prisma.event.findFirst({
+      where: { status: 'PUBLISHED' },
+      orderBy: { startDateTime: 'asc' },
+      select: { eventName: true, regularPrice: true },
+    }),
   ]);
+
+  const demoPayload = 'TH-DEMO0001.SAMPLE-PREVIEW-NOT-VALID-FOR-GATE';
+  const demoTicket = {
+    ticketCode: 'TKT-DEMO01',
+    holderName: user.fullName,
+    ticketType: 'REGULAR',
+    price: nextEvent?.regularPrice ?? 25000,
+    eventName: nextEvent?.eventName || 'Kampala Athletics Grand Prix (Sample)',
+    signedPayload: demoPayload,
+    qrDataUrl: await generateQrDataUrl(demoPayload),
+  };
 
   const tickets = await Promise.all(
     ticketsRaw.map(async (t) => {
@@ -61,6 +77,7 @@ export default async function ConsoleTicketsPage() {
     >
       <TicketingSalesClient
         isAdmin={isAdmin}
+        demoTicket={demoTicket}
         tickets={tickets}
         orders={ordersRaw.map((o) => ({
           id: o.id,

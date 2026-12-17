@@ -23,7 +23,8 @@ interface CheckoutProps {
     remaining: number;
     status: string;
   };
-  user: { fullName: string } | null;
+  user: { fullName: string; role?: string } | null;
+  sampleQrDataUrl?: string;
 }
 
 const IS_SANDBOX = process.env.NEXT_PUBLIC_PAYMENTS_SANDBOX === 'true';
@@ -35,8 +36,9 @@ function generateIdempotencyKey() {
   return `ord-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
+export function TicketCheckoutPanel({ event, user, sampleQrDataUrl }: CheckoutProps) {
   const router = useRouter();
+  const [showDemoPreview, setShowDemoPreview] = useState(false);
   const [ticketType, setTicketType] = useState<'REGULAR' | 'VIP' | 'GROUP'>('REGULAR');
   const [quantity, setQuantity] = useState(1);
   const [holderName, setHolderName] = useState(user?.fullName || '');
@@ -178,10 +180,43 @@ export function TicketCheckoutPanel({ event, user }: CheckoutProps) {
 
   return (
     <form onSubmit={handleCheckout} className="th-card p-6 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="text-2xl uppercase">Instant QR Checkout</h3>
         {!user && <span className="th-badge th-badge-blue">Guest Ready</span>}
       </div>
+
+      {user?.role === 'ATHLETE' && (
+        <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs leading-relaxed">
+          <span className="font-bold">Spectator Tickets:</span> This form issues stadium spectator passes. To compete in a race and get a Bib #, use <span className="font-bold">Register as Athlete</span> in the Race Schedule.
+        </div>
+      )}
+
+      {sampleQrDataUrl && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowDemoPreview((prev) => !prev)}
+            className="text-xs font-semibold text-[#1D6FE8] hover:underline"
+          >
+            {showDemoPreview ? 'Hide Sample QR Ticket' : 'Preview Sample QR Ticket →'}
+          </button>
+          {showDemoPreview && (
+            <div className="mt-2 p-3.5 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 text-center space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-mono font-bold text-[#0E1A2B]">TKT-DEMO01</span>
+                <span className="th-badge th-badge-orange">SAMPLE PREVIEW</span>
+              </div>
+              <img src={sampleQrDataUrl} alt="Sample QR Ticket" className="w-32 h-32 mx-auto rounded-lg bg-white p-1 border border-amber-200" />
+              <div className="text-xs font-semibold text-[#0E1A2B]">
+                {holderName || user?.fullName || 'Sample Spectator'} &bull; {ticketType}
+              </div>
+              <div className="text-[11px] text-amber-800">
+                Preview only (not valid for gate entry). Complete checkout to receive your verified HMAC-signed pass.
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {error && <div className="p-3 rounded-xl bg-red-50 text-red-700 text-xs font-medium">{error}</div>}
 
       <div className="grid grid-cols-3 gap-2">

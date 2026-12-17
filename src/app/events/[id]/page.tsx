@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
+import { generateQrDataUrl } from '@/lib/qr';
 import { PublicNav } from '@/components/PublicNav';
 import { StippleFooter } from '@/components/StippleFooter';
 import { TicketCheckoutPanel } from '@/components/TicketCheckoutPanel';
@@ -47,6 +48,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const sold = event.orders.reduce((s, o) => s + o.tickets.length, 0);
   const remaining = Math.max(0, event.ticketLimit - sold);
   const shareText = encodeURIComponent(`${event.eventName} — Book official QR tickets on TrackHub Uganda`);
+  const sampleQrDataUrl = await generateQrDataUrl(`TH-DEMO0001.${event.id.slice(0, 8).toUpperCase()}.PREVIEW-ONLY`);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -163,7 +165,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               remaining,
               status: event.status,
             }}
-            user={user ? { fullName: user.fullName } : null}
+            user={user ? { fullName: user.fullName, role: user.role } : null}
+            sampleQrDataUrl={sampleQrDataUrl}
           />
         </div>
       </main>
