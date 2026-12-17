@@ -70,6 +70,8 @@ export default async function ConsoleTicketsPage() {
         ticketCode: t.ticketCode,
         holderName: t.holderName,
         ticketType: t.ticketType,
+        vestSize: t.vestSize,
+        vestCollected: t.vestCollected,
         price: t.price,
         status: t.status,
         eventName: t.order.event.eventName,

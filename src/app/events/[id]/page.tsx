@@ -52,6 +52,18 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const shareText = encodeURIComponent(`${event.eventName} — Book official QR tickets on TrackHub Uganda`);
   const sampleQrDataUrl = await generateQrDataUrl(`TH-DEMO0001.${event.id.slice(0, 8).toUpperCase()}.PREVIEW-ONLY`);
 
+  const vestItems = await prisma.inventoryItem.findMany({
+    where: {
+      category: 'VEST',
+      OR: [{ eventId: event.id }, { eventId: null }],
+    },
+    select: { size: true, quantityAvailable: true },
+  });
+  const vestStockBySize: Record<string, number> = {};
+  for (const vi of vestItems) {
+    vestStockBySize[vi.size] = (vestStockBySize[vi.size] || 0) + vi.quantityAvailable;
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <PublicNav user={user ? { fullName: user.fullName, role: user.role } : null} />
@@ -175,6 +187,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             }}
             user={user ? { fullName: user.fullName, role: user.role } : null}
             sampleQrDataUrl={sampleQrDataUrl}
+            vestStockBySize={vestStockBySize}
           />
         </div>
       </main>

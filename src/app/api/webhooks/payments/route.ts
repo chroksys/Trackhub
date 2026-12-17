@@ -106,6 +106,7 @@ export async function POST(req: Request) {
                 ticketCode: `TKT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
                 orderId: payment.orderId,
                 ticketType: tier,
+                vestSize: payment.order.vestSize || 'M',
                 price: unitPrice,
                 holderName: qty === 1 ? baseHolder : `${baseHolder} (${i + 1}/${qty})`,
                 qrToken,

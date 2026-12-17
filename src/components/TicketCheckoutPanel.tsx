@@ -32,7 +32,10 @@ interface CheckoutProps {
   };
   user: { fullName: string; role?: string } | null;
   sampleQrDataUrl?: string;
+  vestStockBySize?: Record<string, number>;
 }
+
+const VEST_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 
 const IS_SANDBOX = process.env.NEXT_PUBLIC_PAYMENTS_SANDBOX === 'true';
 
@@ -43,10 +46,11 @@ function generateIdempotencyKey() {
   return `ord-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function TicketCheckoutPanel({ event, user, sampleQrDataUrl }: CheckoutProps) {
+export function TicketCheckoutPanel({ event, user, sampleQrDataUrl, vestStockBySize = {} }: CheckoutProps) {
   const router = useRouter();
   const [showDemoPreview, setShowDemoPreview] = useState(false);
   const [ticketType, setTicketType] = useState<'REGULAR' | 'VIP' | 'GROUP'>('REGULAR');
+  const [vestSize, setVestSize] = useState<(typeof VEST_SIZES)[number]>('M');
   const [quantity, setQuantity] = useState(1);
   const [holderName, setHolderName] = useState(user?.fullName || '');
   const [guestEmail, setGuestEmail] = useState('');
@@ -102,6 +106,7 @@ export function TicketCheckoutPanel({ event, user, sampleQrDataUrl }: CheckoutPr
         body: JSON.stringify({
           eventId: event.id,
           ticketType,
+          vestSize,
           quantity,
           holderName,
           guestEmail,
@@ -194,7 +199,7 @@ export function TicketCheckoutPanel({ event, user, sampleQrDataUrl }: CheckoutPr
 
       {user?.role === 'ATHLETE' && (
         <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs leading-relaxed">
-          <span className="font-bold">Spectator Tickets:</span> This form issues stadium spectator passes. To compete in a race and get a Bib #, use <span className="font-bold">Register as Athlete</span> in the Race Schedule.
+          <span className="font-bold">Event Package + Running Vest:</span> Every ticket includes an official TrackHub Running Vest (collected at the gate after QR scan). To also enroll in a race heat, use <span className="font-bold">Register as Athlete</span> in the Race Schedule.
         </div>
       )}
 
@@ -270,8 +275,9 @@ export function TicketCheckoutPanel({ event, user, sampleQrDataUrl }: CheckoutPr
                   <img src={sampleQrDataUrl} alt="Sample QR Ticket" className="w-20 h-20 rounded-lg bg-white p-1 border border-slate-200 shrink-0" />
                   <div className="min-w-0 flex-1 space-y-1 text-[11px]">
                     <div className="font-bold text-[#0E1A2B] truncate">{holderName || user?.fullName || 'Sample Spectator'}</div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="th-badge th-badge-navy">{ticketType}</span>
+                      <span className="th-badge th-badge-blue">VEST: {vestSize}</span>
                       <span className="font-heading font-extrabold text-xs text-[#F2542D]">
                         UGX {Math.round(unitPrice).toLocaleString()}
                       </span>
@@ -315,6 +321,40 @@ export function TicketCheckoutPanel({ event, user, sampleQrDataUrl }: CheckoutPr
         })}
       </div>
 
+      <div>
+        <div className="flex items-center justify-between mb-1">
+          <label className="th-label mb-0">Running Vest Size (Included in Package)</label>
+          <span className="text-[10px] font-semibold text-emerald-700">Free with ticket</span>
+        </div>
+        <div className="grid grid-cols-6 gap-1.5">
+          {VEST_SIZES.map((sz) => {
+            const hasStockData = Object.keys(vestStockBySize).length > 0;
+            const stock = vestStockBySize[sz];
+            const outOfStock = hasStockData && stock !== undefined && stock <= 0;
+            return (
+              <button
+                type="button"
+                key={sz}
+                disabled={outOfStock}
+                onClick={() => setVestSize(sz)}
+                className={`py-2 rounded-lg border text-center transition-colors ${
+                  vestSize === sz
+                    ? 'border-[#F2542D] bg-[#FFF1ED] text-[#0E1A2B] font-extrabold'
+                    : outOfStock
+                      ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed line-through'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 font-semibold'
+                }`}
+              >
+                <div className="text-xs">{sz}</div>
+                {hasStockData && stock !== undefined && (
+                  <div className="text-[9px] text-slate-400">{stock > 0 ? `${stock} left` : 'Out'}</div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="th-label">Quantity</label>
@@ -338,7 +378,41 @@ export function TicketCheckoutPanel({ event, user, sampleQrDataUrl }: CheckoutPr
       </div>
 
       {!user && (
-        <div className="grid grid-cols-2 gap-3">
+        <div>
+        <div className="flex items-center justify-between mb-1">
+          <label className="th-label mb-0">Running Vest Size (Included in Package)</label>
+          <span className="text-[10px] font-semibold text-emerald-700">Free with ticket</span>
+        </div>
+        <div className="grid grid-cols-6 gap-1.5">
+          {VEST_SIZES.map((sz) => {
+            const hasStockData = Object.keys(vestStockBySize).length > 0;
+            const stock = vestStockBySize[sz];
+            const outOfStock = hasStockData && stock !== undefined && stock <= 0;
+            return (
+              <button
+                type="button"
+                key={sz}
+                disabled={outOfStock}
+                onClick={() => setVestSize(sz)}
+                className={`py-2 rounded-lg border text-center transition-colors ${
+                  vestSize === sz
+                    ? 'border-[#F2542D] bg-[#FFF1ED] text-[#0E1A2B] font-extrabold'
+                    : outOfStock
+                      ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed line-through'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 font-semibold'
+                }`}
+              >
+                <div className="text-xs">{sz}</div>
+                {hasStockData && stock !== undefined && (
+                  <div className="text-[9px] text-slate-400">{stock > 0 ? `${stock} left` : 'Out'}</div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="th-label">Email (for receipt)</label>
             <input type="email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} placeholder="fan@example.com" className="th-input" required />

@@ -19,6 +19,7 @@ model Organization {
 
   users       User[]
   events      Event[]
+  inventory   InventoryItem[]
 }
 
 model User {
@@ -40,6 +41,8 @@ model User {
   assignedRaces      Race[]                   @relation("RaceReferee")
   orders             Order[]
   checkedTickets     Ticket[]                 @relation("GateChecker")
+  issuedVests        Ticket[]                 @relation("VestIssuer")
+  inventoryMovements InventoryMovement[]      @relation("InventoryActor")
   recordedResults    RaceResult[]             @relation("ResultRecorder")
   announcements      Announcement[]           @relation("AnnouncementSender")
   verificationTokens EmailVerificationToken[]
@@ -96,6 +99,7 @@ model Event {
   races         Race[]
   orders        Order[]
   announcements Announcement[]
+  inventory     InventoryItem[]
 
   @@index([status, startDateTime])
   @@index([organizationId])
@@ -163,6 +167,7 @@ model Order {
   guestPhone  String   @default("")
   holderName  String   @default("")
   ticketType  String   @default("REGULAR")
+  vestSize    String   @default("M") // XS | S | M | L | XL | XXL
   quantity    Int      @default(1)
   eventId     String
   event       Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
@@ -190,13 +195,62 @@ model Ticket {
   holderName    String
   qrToken       String    @unique
   qrSignature   String    // HMAC-SHA256 cryptographic signature for offline gate verification
-  status        String    @default("VALID") // VALID | USED | CANCELLED | REFUNDED
-  checkedInAt   DateTime?
-  checkedInById String?
-  checkedInBy   User?     @relation("GateChecker", fields: [checkedInById], references: [id], onDelete: SetNull)
+  status          String    @default("VALID") // VALID | USED | CANCELLED | REFUNDED
+  vestSize        String    @default("M") // XS | S | M | L | XL | XXL
+  vestCollected   Boolean   @default(false)
+  vestCollectedAt DateTime?
+  vestIssuedById  String?
+  vestIssuedBy    User?     @relation("VestIssuer", fields: [vestIssuedById], references: [id], onDelete: SetNull)
+  checkedInAt     DateTime?
+  checkedInById   String?
+  checkedInBy     User?     @relation("GateChecker", fields: [checkedInById], references: [id], onDelete: SetNull)
+
+  inventoryMovements InventoryMovement[]
 
   @@index([orderId])
   @@index([status])
+}
+
+model InventoryItem {
+  id                String        @id @default(cuid())
+  organizationId    String?
+  organization      Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  eventId           String?
+  event             Event?        @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  name              String
+  category          String        @default("VEST") // VEST | BIB | MEDAL | TIMING_CHIP | ACCESSORY | OTHER
+  size              String        @default("ONE_SIZE") // XS | S | M | L | XL | XXL | ONE_SIZE
+  sku               String        @unique
+  quantityTotal     Int           @default(0)
+  quantityIssued    Int           @default(0)
+  quantityAvailable Int           @default(0)
+  lowStockThreshold Int           @default(10)
+  notes             String        @default("")
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  movements InventoryMovement[]
+
+  @@index([category, size])
+  @@index([organizationId])
+  @@index([eventId])
+}
+
+model InventoryMovement {
+  id            String        @id @default(cuid())
+  itemId        String
+  item          InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  ticketId      String?
+  ticket        Ticket?       @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  type          String        // RESTOCK | ISSUE | ADJUSTMENT | RETURN
+  quantityDelta Int
+  reason        String        @default("")
+  performedById String?
+  performedBy   User?         @relation("InventoryActor", fields: [performedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime      @default(now())
+
+  @@index([itemId])
+  @@index([ticketId])
 }
 
 model Payment {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CloudDownload, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { CheckCircle2, CloudDownload, RefreshCw, Shirt, Wifi, WifiOff } from 'lucide-react';
 
 interface ManifestTicket {
   id: string;
@@ -21,15 +21,36 @@ interface PendingSyncItem {
   offlineCheckedInAt: string;
 }
 
+interface PendingVestHandover {
+  id: string;
+  ticketCode: string;
+  holderName: string;
+  eventName: string;
+  vestSize: string;
+  vestCollected: boolean;
+}
+
+const VEST_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 const MANIFEST_KEY = 'trackhub_offline_manifest_v2';
 const QUEUE_KEY = 'trackhub_offline_sync_queue_v2';
 
 export function OfflineScannerClient({
   events,
+  initialVestStock = {},
   recentScans: initialScans,
 }: {
   events: { id: string; eventName: string }[];
-  recentScans: { ticketCode: string; holderName: string; eventName: string; checkedInAt: string; officer: string }[];
+  initialVestStock?: Record<string, number>;
+  recentScans: {
+    id?: string;
+    ticketCode: string;
+    holderName: string;
+    eventName: string;
+    vestSize?: string;
+    vestCollected?: boolean;
+    checkedInAt: string;
+    officer: string;
+  }[];
 }) {
   const [selectedEvent, setSelectedEvent] = useState(events[0]?.id || '');
   const [manualQr, setManualQr] = useState('');
@@ -39,6 +60,11 @@ export function OfflineScannerClient({
   const [cameraActive, setCameraActive] = useState(false);
   const [scanResult, setScanResult] = useState<{ ok: boolean; title: string; detail?: string } | null>(null);
   const [scans, setScans] = useState(initialScans);
+  const [vestStock, setVestStock] = useState<Record<string, number>>(initialVestStock);
+  const [pendingVest, setPendingVest] = useState<PendingVestHandover | null>(null);
+  const [chosenVestSize, setChosenVestSize] = useState<string>('M');
+  const [issuingVest, setIssuingVest] = useState(false);
+  const [vestFeedback, setVestFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const scannerRef = useRef<{ stop: () => Promise<void> } | null>(null);
 
   useEffect(() => {
@@ -174,6 +200,7 @@ export function OfflineScannerClient({
     }
 
     // Online atomic HMAC validation
+    setVestFeedback(null);
     const res = await fetch('/api/tickets/scan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -188,16 +215,84 @@ export function OfflineScannerClient({
       });
       setScans((prev) => [
         {
+          id: data.ticket.id,
           ticketCode: data.ticket.ticketCode,
           holderName: data.ticket.holderName,
           eventName: data.ticket.eventName,
+          vestSize: data.ticket.vestSize,
+          vestCollected: data.ticket.vestCollected,
           checkedInAt: new Date(data.ticket.checkedInAt).toLocaleTimeString(),
           officer: data.ticket.checkedInBy,
         },
         ...prev,
       ]);
+      if (data.ticket.id && !data.ticket.vestCollected) {
+        setPendingVest({
+          id: data.ticket.id,
+          ticketCode: data.ticket.ticketCode,
+          holderName: data.ticket.holderName,
+          eventName: data.ticket.eventName,
+          vestSize: data.ticket.vestSize || 'M',
+          vestCollected: false,
+        });
+        setChosenVestSize(data.ticket.vestSize || 'M');
+      } else {
+        setPendingVest(null);
+      }
     } else {
       setScanResult({ ok: false, title: data.message || 'Ticket rejected.' });
+      // Even if already checked in at the gate, allow vest pickup if not yet collected
+      if (data.code === 'ALREADY_USED' && data.ticket?.id && !data.ticket.vestCollected) {
+        setPendingVest({
+          id: data.ticket.id,
+          ticketCode: data.ticket.ticketCode,
+          holderName: data.ticket.holderName,
+          eventName: data.ticket.eventName,
+          vestSize: data.ticket.vestSize || 'M',
+          vestCollected: false,
+        });
+        setChosenVestSize(data.ticket.vestSize || 'M');
+      } else {
+        setPendingVest(null);
+      }
+    }
+  }
+
+  async function confirmVestHandover() {
+    if (!pendingVest || issuingVest) return;
+    setIssuingVest(true);
+    setVestFeedback(null);
+    try {
+      const res = await fetch('/api/tickets/scan', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticketId: pendingVest.id, vestSize: chosenVestSize }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setVestFeedback({ ok: false, text: data.error || 'Could not issue running vest.' });
+        return;
+      }
+
+      setVestFeedback({ ok: true, text: data.message });
+      if (data.inventory) {
+        setVestStock((prev) => ({
+          ...prev,
+          [chosenVestSize]: Math.max(0, (prev[chosenVestSize] ?? data.inventory.quantityAvailable + 1) - 1),
+        }));
+      }
+      setScans((prev) =>
+        prev.map((s) =>
+          s.ticketCode === pendingVest.ticketCode
+            ? { ...s, vestSize: chosenVestSize, vestCollected: true }
+            : s
+        )
+      );
+      setPendingVest(null);
+    } catch {
+      setVestFeedback({ ok: false, text: 'Network error while updating vest stock.' });
+    } finally {
+      setIssuingVest(false);
     }
   }
 
@@ -284,6 +379,87 @@ export function OfflineScannerClient({
               {scanResult.detail && <div className="mt-1 text-slate-700">{scanResult.detail}</div>}
             </div>
           )}
+
+          {vestFeedback && (
+            <div className={`mt-3 p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${vestFeedback.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-700'}`}>
+              {vestFeedback.ok && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+              <span>{vestFeedback.text}</span>
+            </div>
+          )}
+
+          {/* Step 2: Confirm Holder Name & Hand Over Running Vest (Auto-Deducts Stock) */}
+          {pendingVest && (
+            <div className="mt-4 p-4 rounded-2xl border-2 border-[#F2542D] bg-[#FFF8F6] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Shirt className="w-5 h-5 text-[#F2542D]" />
+                  <div>
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#F2542D]">
+                      Step 2 &bull; Running Vest Handover
+                    </div>
+                    <div className="font-heading font-bold text-lg uppercase text-[#0E1A2B] leading-tight">
+                      Confirm Holder: {pendingVest.holderName}
+                    </div>
+                  </div>
+                </div>
+                <span className="th-badge th-badge-navy">{pendingVest.ticketCode}</span>
+              </div>
+
+              <p className="text-xs text-slate-600">
+                Pre-selected vest size: <strong className="text-[#0E1A2B]">{pendingVest.vestSize}</strong>. Confirm or adjust size below — stock updates automatically on handover.
+              </p>
+
+              <div className="grid grid-cols-6 gap-1.5">
+                {VEST_SIZES.map((sz) => {
+                  const hasStock = Object.keys(vestStock).length > 0;
+                  const qty = vestStock[sz];
+                  const out = hasStock && qty !== undefined && qty <= 0;
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      disabled={out}
+                      onClick={() => setChosenVestSize(sz)}
+                      className={`py-2 rounded-lg border text-center transition-colors ${
+                        chosenVestSize === sz
+                          ? 'border-[#F2542D] bg-[#F2542D] text-white font-extrabold'
+                          : out
+                            ? 'border-slate-200 bg-slate-100 text-slate-300 cursor-not-allowed line-through'
+                            : 'border-slate-200 bg-white text-[#0E1A2B] hover:border-slate-400 font-semibold'
+                      }`}
+                    >
+                      <div className="text-xs">{sz}</div>
+                      {hasStock && qty !== undefined && (
+                        <div className={`text-[9px] ${chosenVestSize === sz ? 'text-white/80' : 'text-slate-400'}`}>
+                          {qty} left
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={issuingVest}
+                  onClick={confirmVestHandover}
+                  className="th-btn-primary flex-1 py-2.5 text-xs"
+                >
+                  {issuingVest
+                    ? 'Updating Stock...'
+                    : `Confirm Name & Issue Vest (${chosenVestSize})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingVest(null)}
+                  className="th-btn-outline px-3 py-2.5 text-xs"
+                >
+                  Skip
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -292,14 +468,23 @@ export function OfflineScannerClient({
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="text-[11px] uppercase text-slate-500 bg-slate-50 border-y border-slate-200">
-              <tr><th className="py-2.5 px-3">Ticket</th><th className="py-2.5 px-3">Holder</th><th className="py-2.5 px-3">Event</th><th className="py-2.5 px-3">Time</th></tr>
+              <tr><th className="py-2.5 px-3">Ticket</th><th className="py-2.5 px-3">Holder</th><th className="py-2.5 px-3">Vest</th><th className="py-2.5 px-3">Time</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {scans.map((s, idx) => (
                 <tr key={idx}>
                   <td className="py-2.5 px-3 font-mono text-xs">{s.ticketCode}</td>
-                  <td className="py-2.5 px-3 font-semibold">{s.holderName}</td>
-                  <td className="py-2.5 px-3 text-xs text-slate-500">{s.eventName}</td>
+                  <td className="py-2.5 px-3">
+                    <div className="font-semibold">{s.holderName}</div>
+                    <div className="text-[11px] text-slate-400">{s.eventName}</div>
+                  </td>
+                  <td className="py-2.5 px-3">
+                    {s.vestCollected ? (
+                      <span className="th-badge th-badge-success">Size {s.vestSize || 'M'} Issued</span>
+                    ) : (
+                      <span className="th-badge th-badge-warning">Size {s.vestSize || 'M'} Pending</span>
+                    )}
+                  </td>
                   <td className="py-2.5 px-3 text-xs text-slate-500">{s.checkedInAt}</td>
                 </tr>
               ))}

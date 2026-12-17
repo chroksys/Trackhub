@@ -18,6 +18,8 @@ export function TicketingSalesClient({
     ticketCode: string;
     holderName: string;
     ticketType: string;
+    vestSize?: string;
+    vestCollected?: boolean;
     price: number;
     eventName: string;
     eventDate: string;
@@ -34,6 +36,8 @@ export function TicketingSalesClient({
     ticketCode: string;
     holderName: string;
     ticketType: string;
+    vestSize?: string;
+    vestCollected?: boolean;
     price: number;
     status: string;
     eventName: string;
@@ -265,6 +269,15 @@ export function TicketingSalesClient({
                 <div className="text-xs space-y-1 mb-4">
                   <div className="flex justify-between"><span className="text-slate-500">Holder</span><span className="font-semibold">{t.holderName}</span></div>
                   <div className="flex justify-between"><span className="text-slate-500">Category</span><span>{t.ticketType}</span></div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Running Vest</span>
+                    <span className="font-semibold">
+                      Size {t.vestSize || 'M'} &bull;{' '}
+                      <span className={t.vestCollected ? 'text-emerald-700' : 'text-amber-600'}>
+                        {t.vestCollected ? 'Collected' : 'Pickup at Gate'}
+                      </span>
+                    </span>
+                  </div>
                   <div className="flex justify-between"><span className="text-slate-500">Price</span><span className="font-bold">UGX {Math.round(t.price).toLocaleString()}</span></div>
                 </div>
                 <a href={`/api/tickets/${t.id}/pdf`} className="th-btn-navy w-full py-2 text-xs mt-auto">Download Official PDF Pass</a>

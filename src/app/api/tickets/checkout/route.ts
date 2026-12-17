@@ -25,6 +25,9 @@ export async function POST(req: Request) {
     }
 
     const ticketType = ['REGULAR', 'VIP', 'GROUP'].includes(body.ticketType) ? body.ticketType : 'REGULAR';
+    const vestSize = ['XS', 'S', 'M', 'L', 'XL', 'XXL'].includes(String(body.vestSize || '').toUpperCase())
+      ? String(body.vestSize).toUpperCase()
+      : 'M';
     const quantity = Math.min(20, Math.max(1, Math.floor(Number(body.quantity || 1))));
     const holderName = String(body.holderName || user?.fullName || '').trim();
     const guestEmail = String(body.guestEmail || user?.email || '').trim().toLowerCase();
@@ -138,6 +141,7 @@ export async function POST(req: Request) {
           guestPhone,
           holderName,
           ticketType,
+          vestSize,
           quantity,
           eventId,
           promoCode: appliedPromoCode,
@@ -172,6 +176,7 @@ export async function POST(req: Request) {
               ticketCode,
               orderId: order.id,
               ticketType,
+              vestSize,
               price: unitPrice,
               holderName: quantity === 1 ? holderName : `${holderName} (${i + 1}/${quantity})`,
               qrToken,
